@@ -96,8 +96,14 @@ export default function App() {
       animate(camera,'radius',camera.radius,7);
     };
     engine.runRenderLoop(()=>scene.render());
-    const resize=()=>engine.resize(); window.addEventListener('resize',resize);
-    return ()=>{window.removeEventListener('resize',resize);scene.dispose();engine.dispose();};
+    const resize=()=>engine.resize();
+    const viewport=window.visualViewport;
+    const observer=new ResizeObserver(resize);
+    observer.observe(canvas.current!);
+    window.addEventListener('resize',resize);
+    window.addEventListener('orientationchange',resize);
+    viewport?.addEventListener('resize',resize);
+    return ()=>{observer.disconnect();window.removeEventListener('resize',resize);window.removeEventListener('orientationchange',resize);viewport?.removeEventListener('resize',resize);scene.dispose();engine.dispose();};
     } catch (error) {
       console.error('Babylon scene failed:', error);
       setSceneError(true);
