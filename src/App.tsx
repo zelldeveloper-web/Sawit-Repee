@@ -4,6 +4,7 @@ import './menu.css';
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const reset = useRef<() => void>(() => {});
   const play = useRef<() => void>(() => {});
   const [phase, setPhase] = useState<'menu'|'transition'|'loading'|'ready'>('menu');
   const [progress, setProgress] = useState(0);
@@ -66,6 +67,12 @@ export default function App() {
     const tip=MeshBuilder.CreateCylinder('tip',{height:.45,diameterTop:.08,diameterBottom:.01,tessellation:8},scene);
     tip.parent=tool;tip.position.y=-.2;tip.material=metal;
     // Loading scene keeps the same bunch, rather than swapping it for an icon.
+    const initial = {alpha:camera.alpha,beta:camera.beta,radius:camera.radius};
+    reset.current=()=>{
+      scene.stopAnimation(camera);
+      camera.alpha=initial.alpha; camera.beta=initial.beta; camera.radius=initial.radius;
+      tool.setEnabled(true);
+    };
     play.current=()=>{
       const animate=(obj: any, prop:string, from:number, to:number)=>{
         const a=new Animation('camera move',prop,60,Animation.ANIMATIONTYPE_FLOAT,Animation.ANIMATIONLOOPMODE_CONSTANT);
@@ -105,7 +112,7 @@ export default function App() {
       </nav>
     </>}
     {phase==='loading' && <section className="loading-ui"><span>MEMUAT DUNIA SAWIT</span><div className="track"><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
-    {phase==='ready' && <section className="ready-ui"><h2>Area sawit siap</h2><button onClick={()=>{setProgress(0);setPhase('menu');}}>Kembali ke menu</button></section>}
+    {phase==='ready' && <section className="ready-ui"><h2>Area sawit siap</h2><button onClick={()=>{reset.current();setProgress(0);setPhase('menu');}}>Kembali ke menu</button></section>}
     <div className="rotate"><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Fullscreen</button></div>
   </main>;
 }
