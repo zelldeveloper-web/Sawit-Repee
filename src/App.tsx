@@ -54,6 +54,17 @@ export default function App() {
     }
     const stalk=MeshBuilder.CreateCylinder('stalk',{height:.55,diameter:.24,tessellation:7},scene);
     stalk.parent=bunch; stalk.position.set(0,1.65,0); stalk.material=stem;
+    // T-handle loading tool, inspired by the reference.
+    const metal=mat('steel','#555b57');
+    const tool=new Mesh('joj os tool',scene);
+    tool.position.set(.25,1.5,0);
+    tool.rotation.z=-.55;
+    const shaft=MeshBuilder.CreateCylinder('shaft',{height:3.1,diameter:.075,tessellation:8},scene);
+    shaft.parent=tool; shaft.position.y=1.55; shaft.material=metal;
+    const handle=MeshBuilder.CreateCylinder('T handle',{height:.72,diameter:.12,tessellation:8},scene);
+    handle.parent=tool;handle.rotation.z=Math.PI/2;handle.position.y=3.1;handle.material=metal;
+    const tip=MeshBuilder.CreateCylinder('tip',{height:.45,diameterTop:.08,diameterBottom:.01,tessellation:8},scene);
+    tip.parent=tool;tip.position.y=-.2;tip.material=metal;
     // Loading scene keeps the same bunch, rather than swapping it for an icon.
     play.current=()=>{
       const animate=(obj: any, prop:string, from:number, to:number)=>{
@@ -61,6 +72,7 @@ export default function App() {
         a.setKeys([{frame:0,value:from},{frame:75,value:to}]);
         scene.beginDirectAnimation(obj,[a],0,75,false);
       };
+      tool.setEnabled(false);
       animate(camera,'alpha',camera.alpha,camera.alpha+.65);
       animate(camera,'beta',camera.beta,.8);
       animate(camera,'radius',camera.radius,7);
