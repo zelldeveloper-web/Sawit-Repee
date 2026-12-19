@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation, QuadraticEase, EasingFunction } from '@babylonjs/core';
 import './menu.css';
+
+// Seberapa jauh sawit digeser ke kanan (fraksi lebar layar), supaya pas di
+// tengah ruang kosong antara judul (kiri) dan tombol menu (kanan).
+const MENU_SHIFT = 0.05;
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reset = useRef<() => void>(() => {});
   const play = useRef<() => void>(() => {});
+  const shiftTarget = useRef(MENU_SHIFT);
   const [phase, setPhase] = useState<'menu'|'transition'|'loading'|'ready'>('menu');
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState('');
   const [sceneError, setSceneError] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const lockLandscape = async () => {
     const orientation = screen.orientation as ScreenOrientation & { lock?: (v: string) => Promise<void> };
     try { await orientation?.lock?.('landscape'); } catch { /* Browser may require a gesture. */ }
@@ -22,21 +29,34 @@ export default function App() {
     } catch { /* Fullscreen may be blocked by the browser. */ }
     await lockLandscape();
   };
+
   useEffect(() => {
     // Installed PWAs may lock orientation without a gesture on supported devices.
     void lockLandscape();
   }, []);
+
+  // Posisi sawit di layar mengikuti fase: geser saat menu, tengah saat loading.
+  useEffect(() => {
+    shiftTarget.current = phase === 'menu' ? MENU_SHIFT : 0;
+  }, [phase]);
+
+  // Pesan "belum tersedia" hilang sendiri.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(''), 2600);
+    return () => clearTimeout(t);
+  }, [notice]);
+
   useEffect(() => {
     if (!canvas.current) return;
     try {
-    const engine = new Engine(canvas.current, true, { preserveDrawingBuffer: true, stencil: true });
+    const engine = new Engine(canvas.current, true, { stencil: true, powerPreference: 'high-performance' }, false);
+    // Tajam di layar HP tapi tidak berat: batasi resolusi render ke 2x.
+    engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
     const scene = new Scene(engine);
     scene.clearColor = new Color4(.055,.095,.075,1);
     const camera = new ArcRotateCamera('camera', -Math.PI/2.6, 1.08, 12, new Vector3(0,1,0), scene);
     camera.fov = .8;
-    // Shift the subject into the right half, leaving the title on the left.
-    const right = new Vector3(Math.sin(camera.alpha), 0, -Math.cos(camera.alpha));
-    camera.target.addInPlace(right.scale(-2.1));
     const light = new HemisphericLight('sky', new Vector3(0,1,0),scene);
     light.intensity = .85;
     light.groundColor = new Color3(.23,.19,.12);
@@ -80,30 +100,53 @@ export default function App() {
     handle.parent=tool;handle.rotation.z=Math.PI/2;handle.position.y=3.1;handle.material=metal;
     const tip=MeshBuilder.CreateCylinder('tip',{height:.45,diameterTop:.08,diameterBottom:.01,tessellation:8},scene);
     tip.parent=tool;tip.position.y=-.2;tip.material=metal;
+
+    // Geser sawit ke kanan secara halus. Offset dihitung dari lebar layar yang
+    // terlihat, jadi posisinya konsisten di semua rasio layar & jarak kamera.
+    let shift = MENU_SHIFT;
+    scene.onBeforeRenderObservable.add(() => {
+      const dt = engine.getDeltaTime() / 1000;
+      shift += (shiftTarget.current - shift) * Math.min(1, dt * 4);
+      const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
+      const visibleWidth = 2 * camera.radius * Math.tan(camera.fov / 2) * aspect;
+      camera.targetScreenOffset.x = shift * visibleWidth;
+    });
+
+    const animateCamera = (alpha: number, beta: number, radius: number, frames: number) => {
+      scene.stopAnimation(camera);
+      const ease = new QuadraticEase();
+      ease.setEasingMode(EasingFunction.EASINGMODE_EASEINOUT);
+      const tracks: [string, number, number][] = [
+        ['alpha', camera.alpha, alpha],
+        ['beta', camera.beta, beta],
+        ['radius', camera.radius, radius],
+      ];
+      const anims = tracks.map(([prop, from, to]) => {
+        const a = new Animation('camera ' + prop, prop, 60, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        a.setKeys([{ frame: 0, value: from }, { frame: frames, value: to }]);
+        a.setEasingFunction(ease);
+        return a;
+      });
+      scene.beginDirectAnimation(camera, anims, 0, frames, false);
+    };
+
     // Loading scene keeps the same bunch, rather than swapping it for an icon.
     const initial = {alpha:camera.alpha,beta:camera.beta,radius:camera.radius};
     reset.current=()=>{
-      scene.stopAnimation(camera);
-      camera.alpha=initial.alpha; camera.beta=initial.beta; camera.radius=initial.radius;
       tool.setEnabled(true);
+      animateCamera(initial.alpha, initial.beta, initial.radius, 45);
     };
     play.current=()=>{
-      const animate=(obj: any, prop:string, from:number, to:number)=>{
-        const a=new Animation('camera move',prop,60,Animation.ANIMATIONTYPE_FLOAT,Animation.ANIMATIONLOOPMODE_CONSTANT);
-        a.setKeys([{frame:0,value:from},{frame:75,value:to}]);
-        scene.beginDirectAnimation(obj,[a],0,75,false);
-      };
       tool.setEnabled(false);
-      animate(camera,'alpha',camera.alpha,camera.alpha+.65);
-      animate(camera,'beta',camera.beta,.8);
-      animate(camera,'radius',camera.radius,7);
+      animateCamera(camera.alpha+.65, .8, 7, 75);
     };
+
     engine.runRenderLoop(()=>scene.render());
     const resize=()=>{
       const el=canvas.current;
       if (!el || !el.clientWidth || !el.clientHeight) return;
       engine.resize();
-      // Keep a consistent field of view on narrow landscape phones.
+      // Layar hampir kotak butuh FOV lebih lebar supaya sawit tidak terpotong.
       const aspect=el.clientWidth/el.clientHeight;
       camera.fov=aspect < 1.5 ? .95 : .8;
     };
@@ -120,10 +163,16 @@ export default function App() {
       setSceneError(true);
     }
   },[]);
-  useEffect(()=>()=>{if(timer.current) clearInterval(timer.current);},[]);
+
+  useEffect(()=>()=>{
+    if(timer.current) clearInterval(timer.current);
+    if(startTimer.current) clearTimeout(startTimer.current);
+  },[]);
+
   const start=()=>{
-    fullscreen(); setNotice(''); setPhase('transition'); play.current();
-    window.setTimeout(()=>{
+    if (phase!=='menu') return;
+    fullscreen(); setNotice(''); setProgress(0); setPhase('transition'); play.current();
+    startTimer.current=setTimeout(()=>{
       setPhase('loading'); let n=0;
       timer.current=setInterval(()=>{
         n=Math.min(100,n+5); setProgress(n);
@@ -131,11 +180,15 @@ export default function App() {
       },100);
     },1250);
   };
-  return <main className={'game '+phase}>
+
+  // Menu tetap tampil selama transisi supaya bisa fade-out, bukan hilang mendadak.
+  const menuShown = phase==='menu' || phase==='transition';
+
+  return <main className={'game '+phase} onContextMenu={e=>e.preventDefault()}>
     <canvas ref={canvas} aria-label="Scene buah sawit 3D" />
     {sceneError && <div className="scene-fallback" role="status"><strong>Mode grafis sederhana</strong><p>WebGL tidak tersedia di perangkat ini.</p></div>}
     <div className="shade" />
-    {phase==='menu' && <>
+    {menuShown && <div className="stage-ui">
       <header className="brand"><span className="eyebrow">SAWIT REPEE</span><h1>Penyawits<br/><em>Gilak</em></h1><p>Gilak kan aja nya sawit bapak mu itu</p></header>
       <nav className="menu" aria-label="Menu utama">
         <button className="primary" onClick={start}><span>▶</span> Play</button>
@@ -143,9 +196,9 @@ export default function App() {
         <button onClick={()=>setNotice('Setting belum tersedia.')}><span>⚙</span> Setting</button>
         {notice && <p role="status">{notice}</p>}
       </nav>
-    </>}
-    {phase==='loading' && <section className="loading-ui"><span>MEMUAT DUNIA SAWIT</span><div className="track"><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
+    </div>}
+    {phase==='loading' && <section className="loading-ui"><span>MEMUAT DUNIA SAWIT</span><div className="track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
     {phase==='ready' && <section className="ready-ui"><h2>Area sawit siap</h2><button onClick={()=>{reset.current();setProgress(0);setPhase('menu');}}>Kembali ke menu</button></section>}
-    <div className="rotate"><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Aktifkan landscape &amp; fullscreen</button></div>
+    <div className="rotate" role="alert"><i className="rotate-icon" aria-hidden="true" /><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Aktifkan landscape &amp; fullscreen</button></div>
   </main>;
 }

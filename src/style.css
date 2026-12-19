@@ -1,1 +1,12 @@
-* { box-sizing: border-box; } html, body, #root, main { width: 100%; height: 100%; margin: 0; overflow: hidden; } body { font-family: system-ui, sans-serif; background: #142128; } canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; } aside { position: fixed; top: 16px; left: 16px; color: white; background: #17252c; border-radius: 12px; padding: 10px 14px; pointer-events: none; }
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+html {
+  background: #142118;
+  color-scheme: dark;
+  /* iOS membesarkan teks saat landscape; matikan. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* body dikunci supaya PWA tidak bisa di-scroll / pull-to-refresh / bounce. */
+body { position: fixed; inset: 0; font-family: system-ui, sans-serif; background: #142118; touch-action: manipulation; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }

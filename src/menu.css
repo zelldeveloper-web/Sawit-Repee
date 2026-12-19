@@ -1,26 +1,83 @@
-.game{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;color:#fff0d1;background:#263126;font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.game{
+  --safe-t:max(14px,env(safe-area-inset-top));
+  --safe-r:max(24px,calc(env(safe-area-inset-right) + 12px));
+  --safe-b:max(14px,env(safe-area-inset-bottom));
+  --safe-l:max(24px,calc(env(safe-area-inset-left) + 12px));
+  position:fixed;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;
+  color:#fff0d1;background:#142118;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
 .game canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;z-index:0}
-.shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(15,22,15,.78),transparent 42%,transparent 65%,rgba(15,22,15,.48))}
-.brand,.menu,.loading-ui,.ready-ui{position:absolute;z-index:2}
-.brand{left:max(4%,env(safe-area-inset-left));top:50%;transform:translateY(-50%);width:30%;max-width:420px;text-shadow:0 2px 8px #201b10}
+.shade{position:absolute;inset:0;z-index:1;pointer-events:none;transition:background .6s ease;
+  background:linear-gradient(90deg,rgba(15,22,15,.8),transparent 40%,transparent 66%,rgba(15,22,15,.55))}
+
+/* ---------- Menu utama: 3 kolom [judul | ruang sawit | tombol] ---------- */
+.stage-ui{position:absolute;inset:0;z-index:2;display:grid;
+  grid-template-columns:minmax(0,32%) minmax(0,1fr) minmax(150px,min(24%,260px));
+  align-items:center;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  transition:opacity .45s ease}
+.transition .stage-ui{opacity:0;pointer-events:none}
+.brand{grid-column:1;text-shadow:0 2px 8px #201b10}
 .eyebrow,.loading-ui span{font-size:clamp(10px,1.4vw,16px);letter-spacing:.18em;font-weight:800;color:#e6b45e}
-.brand h1{font-family:Georgia,serif;font-size:clamp(24px,5.2vw,90px);line-height:1;letter-spacing:-.035em;margin:10px 0;color:#fff0d1}
+.brand h1{font-family:Georgia,serif;font-size:clamp(26px,min(5.2vw,13vh),90px);line-height:1;letter-spacing:-.035em;margin:10px 0;color:#fff0d1}
 .brand h1 em{font-style:normal;color:#e6a54d}
-.brand p{font-size:clamp(12px,1.6vw,22px);line-height:1.4;color:#f2dfbb;margin:12px 0 0}
-.menu{right:max(4%,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:grid;gap:clamp(10px,3vh,24px);width:clamp(110px,18%,240px)}
-.game button,#orientation-gate button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.game button{color:#f8e9cc;border:1px solid #a58b5d;border-radius:8px;background:#292d21;box-shadow:0 3px 0 #15190f;padding:10px 14px;min-height:44px;font-weight:750;text-align:left}
+.brand p{font-size:clamp(12px,1.6vw,22px);line-height:1.4;color:#f2dfbb;margin:12px 0 0;text-wrap:balance}
+.menu{grid-column:3;position:relative;display:grid;gap:clamp(8px,2.6vh,20px)}
+/* Pesan notifikasi melayang di bawah tombol, jadi tombol tidak bergeser. */
+.menu p{position:absolute;top:100%;left:0;right:0;margin:10px 0 0;font-size:13px;line-height:1.35;color:#f6dfae;text-shadow:0 1px 4px #201b10}
+
+/* ---------- Tombol ---------- */
+.game button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;
+  color:#f8e9cc;border:1px solid #a58b5d;border-radius:8px;background:#292d21;box-shadow:0 3px 0 #15190f;
+  padding:10px 14px;min-height:44px;font-weight:750;text-align:left}
 .game button:active{transform:translateY(2px);box-shadow:none}
 .game button:focus-visible{outline:3px solid #ffe0a0;outline-offset:3px}
 .game button.primary{background:#c47a28;color:#fff5db;border-color:#f5b967}
-.menu button span{display:inline-block;width:1.6em}
-.menu p{font-size:12px;margin:0;color:#f6dfae}
+.menu button{display:flex;align-items:center;gap:.5em}
+.menu button span{display:inline-block;width:1.4em;text-align:center}
+@media(hover:hover){.game button:hover{filter:brightness(1.12)}}
+
+/* ---------- Loading & siap ---------- */
 .loading .shade,.ready .shade{background:linear-gradient(0deg,rgba(19,23,15,.88),transparent 45%)}
-.loading-ui,.ready-ui{bottom:8%;left:50%;transform:translateX(-50%);width:min(55%,520px);text-align:center}
+.loading-ui,.ready-ui{position:absolute;z-index:2;left:50%;transform:translateX(-50%);width:min(55%,520px);text-align:center;
+  bottom:max(7%,calc(env(safe-area-inset-bottom) + 12px));animation:fade-in .4s ease both}
+.loading-ui b{font-size:clamp(13px,1.6vw,18px);color:#f2dfbb;font-variant-numeric:tabular-nums}
 .track{height:10px;border-radius:20px;background:#27291c;border:1px solid #a88b55;overflow:hidden;margin:12px 0}
 .track i{display:block;height:100%;background:#edac4e;transition:width .12s linear}
-.ready-ui{bottom:5%}.ready-ui button{display:inline-block}
-.rotate{display:none}
+.ready-ui h2{font-family:Georgia,serif;font-size:clamp(20px,3.4vw,40px);margin:0 0 12px;color:#fff0d1;text-shadow:0 2px 8px #201b10}
+.ready-ui button{display:inline-block;text-align:center}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+
 .scene-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#283b29;color:#f8efdb;text-align:center;pointer-events:none}
-@media(orientation:portrait){.brand,.menu{display:none}}
-@media(max-height:380px) and (orientation:landscape){.menu{gap:8px}.game button{min-height:38px;padding:7px 10px}.brand h1{font-size:clamp(22px,5vw,55px)}}
+
+/* ---------- Ajakan memutar perangkat (hanya HP/tablet portrait) ---------- */
+.rotate{display:none;position:absolute;inset:0;z-index:10;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#142118}
+.rotate strong{font:700 22px Georgia,serif;color:#fff0d1}
+.rotate p{margin:0;max-width:28ch;color:#f2dfbb;line-height:1.4}
+.rotate button{margin-top:8px;text-align:center}
+.rotate-icon{display:block;width:34px;height:56px;margin-bottom:8px;border:3px solid #e6b45e;border-radius:8px;animation:tilt 2.4s ease-in-out infinite}
+@keyframes tilt{0%,30%{transform:rotate(0)}65%,100%{transform:rotate(-90deg)}}
+@media(orientation:portrait) and (pointer:coarse){.rotate{display:flex}}
+
+/* ---------- Jendela portrait di desktop: susun vertikal ---------- */
+@media(orientation:portrait){
+  .stage-ui{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;align-items:end;row-gap:24px}
+  .brand{grid-column:1}
+  .menu{grid-column:1;grid-row:2;max-width:320px;width:100%;justify-self:center}
+  .shade{background:linear-gradient(0deg,rgba(15,22,15,.8),transparent 55%)}
+}
+
+/* ---------- Landscape HP pendek (tinggi < 380px) ---------- */
+@media(max-height:380px) and (orientation:landscape){
+  .menu{gap:8px}
+  .game button{min-height:40px;padding:7px 10px}
+  .brand h1{margin:6px 0}
+  .brand p{margin-top:8px}
+}
+@media(max-height:300px) and (orientation:landscape){
+  .brand p,.eyebrow{display:none}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .game *,.game *::before,.game *::after{animation:none!important;transition:none!important}
+}
