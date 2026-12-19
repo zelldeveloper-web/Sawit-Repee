@@ -4,7 +4,7 @@
   --safe-b:max(14px,env(safe-area-inset-bottom));
   --safe-l:max(24px,calc(env(safe-area-inset-left) + 12px));
   position:fixed;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;
-  color:#fff0d1;background:#142118;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:#fff0d1;background:#142128;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
 .game canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;z-index:0}
@@ -51,7 +51,7 @@
 .scene-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#283b29;color:#f8efdb;text-align:center;pointer-events:none}
 
 /* ---------- Ajakan memutar perangkat (hanya HP/tablet portrait) ---------- */
-.rotate{display:none;position:absolute;inset:0;z-index:10;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#142118}
+.rotate{display:none;position:absolute;inset:0;z-index:10;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#142128}
 .rotate strong{font:700 22px Georgia,serif;color:#fff0d1}
 .rotate p{margin:0;max-width:28ch;color:#f2dfbb;line-height:1.4}
 .rotate button{margin-top:8px;text-align:center}

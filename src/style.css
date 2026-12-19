@@ -1,12 +1,12 @@
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 html {
-  background: #142118;
+  background: #142128;
   color-scheme: dark;
   /* iOS membesarkan teks saat landscape; matikan. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 /* body dikunci supaya PWA tidak bisa di-scroll / pull-to-refresh / bounce. */
-body { position: fixed; inset: 0; font-family: system-ui, sans-serif; background: #142118; touch-action: manipulation; }
+body { position: fixed; inset: 0; font-family: system-ui, sans-serif; background: #142128; touch-action: manipulation; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
