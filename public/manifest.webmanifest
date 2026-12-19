@@ -4,7 +4,8 @@
   "short_name": "Sawit",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "background_color": "#142128",
   "theme_color": "#142128",
   "icons": [
