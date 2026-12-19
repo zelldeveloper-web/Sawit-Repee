@@ -1,4 +1,4 @@
-const CACHE = 'sawit-v1';
+const CACHE = 'sawit-v2';
 const BASE = new URL('./', self.location.href).href;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([BASE, BASE + 'manifest.webmanifest', BASE + 'icons/icon-192.png', BASE + 'icons/icon-512.png'])).then(() => self.skipWaiting()));
