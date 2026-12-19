@@ -21,3 +21,7 @@
 .rotate{display:none}
 @media(orientation:portrait){.rotate{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#20291c;text-align:center;padding:24px}.rotate button{text-align:center}.brand,.menu{display:none}}
 @media(prefers-reduced-motion:reduce){.game button,.track i{transition:none}}
+
+.game canvas{z-index:0}.shade{z-index:1}.brand,.menu,.loading-ui,.ready-ui{z-index:2}.rotate{z-index:10}
+.scene-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 60% 70%,#76633a,#283b29 70%);color:#f8efdb;text-align:center;pointer-events:none}
+.scene-fallback p{font-size:12px}
