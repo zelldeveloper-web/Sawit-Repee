@@ -1,4 +1,4 @@
-const CACHE = 'sawit-v4';
+const CACHE = 'sawit-v5';
 const BASE = new URL('./', self.location.href).href;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([BASE, BASE + 'manifest.webmanifest', BASE + 'icons/icon-192.png', BASE + 'icons/icon-512.png'])).then(() => self.skipWaiting()));
@@ -9,8 +9,11 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(BASE, copy)); } return res; }).catch(() => caches.match(BASE)));
+  // Halaman & manifest: ambil dari jaringan dulu supaya perubahan langsung terpakai.
+  const isManifest = new URL(req.url).pathname.endsWith('manifest.webmanifest');
+  if (req.mode === 'navigate' || isManifest) {
+    const key = req.mode === 'navigate' ? BASE : req;
+    event.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); } return res; }).catch(() => caches.match(key)));
     return;
   }
   event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
