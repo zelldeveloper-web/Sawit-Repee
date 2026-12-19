@@ -34,6 +34,9 @@ export default function App() {
     scene.clearColor = new Color4(.055,.095,.075,1);
     const camera = new ArcRotateCamera('camera', -Math.PI/2.6, 1.08, 12, new Vector3(0,1,0), scene);
     camera.fov = .8;
+    // Shift the subject into the right half, leaving the title on the left.
+    const right = new Vector3(Math.sin(camera.alpha), 0, -Math.cos(camera.alpha));
+    camera.target.addInPlace(right.scale(-2.1));
     const light = new HemisphericLight('sky', new Vector3(0,1,0),scene);
     light.intensity = .85;
     light.groundColor = new Color3(.23,.19,.12);
@@ -96,7 +99,15 @@ export default function App() {
       animate(camera,'radius',camera.radius,7);
     };
     engine.runRenderLoop(()=>scene.render());
-    const resize=()=>engine.resize();
+    const resize=()=>{
+      const el=canvas.current;
+      if (!el || !el.clientWidth || !el.clientHeight) return;
+      engine.resize();
+      // Keep a consistent field of view on narrow landscape phones.
+      const aspect=el.clientWidth/el.clientHeight;
+      camera.fov=aspect < 1.5 ? .95 : .8;
+    };
+    resize();
     const viewport=window.visualViewport;
     const observer=new ResizeObserver(resize);
     observer.observe(canvas.current!);
