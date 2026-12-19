@@ -1,2 +1,21 @@
 <!doctype html>
-<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/><title>Sawit Repee</title><link rel="manifest" href="./manifest.webmanifest"/><meta name="theme-color" content="#142128"/><link rel="apple-touch-icon" href="./icons/icon-192.png"/></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/><title>Sawit Repee</title><link rel="manifest" href="./manifest.webmanifest"/><meta name="theme-color" content="#142128"/><link rel="apple-touch-icon" href="./icons/icon-192.png"/><style>
+#orientation-gate{display:none}
+@media (orientation:portrait){
+#orientation-gate{position:fixed;inset:0;z-index:2147483647;background:#17251b;color:#fff2d5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font:16px system-ui,sans-serif}
+#orientation-gate button{background:#d68a35;color:#20190f;border:0;border-radius:12px;padding:14px 22px;font:700 16px system-ui;cursor:pointer}
+#orientation-gate p{max-width:28em}
+#root .rotate{display:none!important}
+}
+</style></head><body><div id="root"></div>
+<div id="orientation-gate"><h1>Penyawits Gilak</h1><p>Putar HP ke landscape untuk bermain.</p><button id="landscape-start">Aktifkan landscape</button><p id="orientation-help" role="status"></p></div>
+<script>
+(function(){
+async function lock(){try{if(screen.orientation && screen.orientation.lock){await screen.orientation.lock('landscape');return true;}}catch(e){}return false;}
+lock();
+document.getElementById('landscape-start').addEventListener('click',async function(){
+try{if(!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();}catch(e){}
+if(!await lock()) document.getElementById('orientation-help').textContent='Putar HP secara manual dan aktifkan rotasi layar.';
+});
+})();
+</script><script type="module" src="/src/main.tsx"></script></body></html>
