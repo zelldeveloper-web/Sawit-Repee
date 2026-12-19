@@ -25,3 +25,17 @@
 .game canvas{z-index:0}.shade{z-index:1}.brand,.menu,.loading-ui,.ready-ui{z-index:2}.rotate{z-index:10}
 .scene-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 60% 70%,#76633a,#283b29 70%);color:#f8efdb;text-align:center;pointer-events:none}
 .scene-fallback p{font-size:12px}
+
+/* Responsive landscape composition */
+html,body,#root,.game{width:100%;height:100%;min-height:100dvh;overflow:hidden;overscroll-behavior:none}
+.game{position:fixed;inset:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.game button{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.game canvas{width:100%;height:100%;display:block}
+@media (orientation:landscape){
+ .brand{left:max(5vw,env(safe-area-inset-left));top:50%;transform:translateY(-50%);max-width:34%}
+ .brand h1{font-size:clamp(30px,6.2vw,100px)}
+ .brand p{max-width:23em}
+ .menu{right:max(4vw,env(safe-area-inset-right));width:clamp(116px,18vw,240px);gap:clamp(12px,3vh,28px)}
+ .menu button{min-height:44px;padding:clamp(9px,2vh,18px) 14px}
+ .menu button:active{transform:scale(.98)}
+}
