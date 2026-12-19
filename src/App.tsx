@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation, QuadraticEase, EasingFunction, Matrix, Quaternion, VertexData, VertexBuffer, DynamicTexture, Material } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation, QuadraticEase, EasingFunction, Matrix, Quaternion, VertexData, VertexBuffer, DynamicTexture, Material, TransformNode, InstancedMesh } from '@babylonjs/core';
 import './menu.css';
+import './game.css';
 
 // Seberapa jauh sawit digeser ke kanan (fraksi lebar layar), supaya pas di
 // tengah ruang kosong antara judul (kiri) dan tombol menu (kanan).
@@ -179,7 +180,7 @@ const planTrees = (rand: () => number): TreeSpot[] => {
   return spots;
 };
 
-const buildPalms = (scene: Scene, rand: () => number, spots: TreeSpot[]) => {
+const makePalmParts = (scene: Scene) => {
   // Batang: tekstur bekas pelepah.
   const tt = new DynamicTexture('trunk tex', { width: 128, height: 256 }, scene, true);
   const c = ctx2d(tt);
@@ -246,6 +247,12 @@ const buildPalms = (scene: Scene, rand: () => number, spots: TreeSpot[]) => {
   spear.material = makeMat(scene, 'spear', '#8aa23c');
   const bulb = MeshBuilder.CreateSphere('crown bulb', { diameter: 1, segments: 8 }, scene);
   bulb.material = makeMat(scene, 'bulb', '#4a3a22');
+
+  return { trunk, frond, spear, bulb };
+};
+
+const buildPalms = (scene: Scene, rand: () => number, spots: TreeSpot[]) => {
+  const { trunk, frond, spear, bulb } = makePalmParts(scene);
 
   const trunkM: Matrix[] = [], frondM: Matrix[] = [], spearM: Matrix[] = [], bulbM: Matrix[] = [];
   const NF = 17;
@@ -348,12 +355,147 @@ const buildBunch = (scene: Scene, rand: () => number, parent: Mesh) => {
   stalk.parent = parent; stalk.position.set(0, 2.25, 0); stalk.material = makeMat(scene, 'stem', '#6e6138');
 };
 
+/* ------------------------------ kebon (gameplay) ------------------------------ */
+type Weapon = 'jojos' | 'dodos';
+type Palm = { pos: Vector3; crown: TransformNode; fronds: InstancedMesh[]; bunch: InstancedMesh | null; phase: number };
+
+const STORY = [
+  { icon: '🐓', text: 'Subuh. Ayam berkokok, mata masih berat… tapi sawit tidak menunggu.' },
+  { icon: '🍚', text: 'Bangun tidur, cuci muka, lalu sarapan nasi hangat.' },
+  { icon: '🧹', text: 'Beres-beres rumah sebentar sebelum berangkat.' },
+  { icon: '🥾', text: 'Pakai sepatu bot, topi caping, dan sarung tangan.' },
+  { icon: '🎒', text: 'Bawa jojos, dodos, bekal, dan air minum.' },
+  { icon: '🏍️', text: 'Starter motor, tarik gas… berangkat ke kebon!' },
+];
+
+const part = (m: Mesh, parent: TransformNode, x: number, y: number, z: number, mat: StandardMaterial) => {
+  m.parent = parent; m.position.set(x, y, z); m.material = mat; m.isPickable = false; return m;
+};
+
+const buildField = (scene: Scene, rand: () => number, c: Vector3) => {
+  const P = makePalmParts(scene);
+  [P.trunk, P.frond, P.spear, P.bulb].forEach(m => { m.isVisible = false; m.isPickable = false; });
+
+  const bt = new DynamicTexture('bunch tex', { width: 128, height: 128 }, scene, true);
+  const b = ctx2d(bt), rr = makeRng(5);
+  b.fillStyle = '#d4481a'; b.fillRect(0, 0, 128, 128);
+  const tones = ['#a82a12', '#e8691c', '#f59a2c', '#5a1a10'];
+  for (let i = 0; i < 260; i++) { b.fillStyle = tones[Math.floor(rr() * 4)]; b.beginPath(); b.arc(rr() * 128, rr() * 128, 4 + rr() * 5, 0, 6.3); b.fill(); }
+  bt.update();
+  const bm = new StandardMaterial('bunch mat', scene);
+  bm.diffuseTexture = bt; bm.specularColor = new Color3(.25, .15, .08);
+  const bunchSrc = MeshBuilder.CreateSphere('bunch src', { diameter: .6, segments: 10 }, scene);
+  bunchSrc.bakeTransformIntoVertices(Matrix.Scaling(1, 1.3, 1));
+  bunchSrc.material = bm; bunchSrc.isVisible = false; bunchSrc.isPickable = false;
+
+  const palms: Palm[] = [];
+  const NF = 10;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) {
+    const x = c.x + (col - 2) * 6.5 + (rand() - .5) * .8, z = c.z + 9 + row * 7 + (rand() - .5) * .8;
+    const h = 4.6 + rand() * .8, w = .9 + rand() * .15;
+    const tr = P.trunk.createInstance('trunk'); tr.position.set(x, 0, z); tr.scaling.set(w, h, w); tr.rotation.y = rand() * 6.28; tr.isPickable = false;
+    const crown = new TransformNode('crown', scene); crown.position.set(x, h, z);
+    const sp = P.spear.createInstance('spear'); sp.parent = crown; sp.position.y = -.05; sp.isPickable = false;
+    const bl = P.bulb.createInstance('bulb'); bl.parent = crown; bl.position.set(0, -.1, 0); bl.scaling.set(1.25, .75, 1.25); bl.isPickable = false;
+    const fronds: InstancedMesh[] = [];
+    for (let k = 0; k < NF; k++) {
+      const f = k / (NF - 1), fr = P.frond.createInstance('frond');
+      fr.parent = crown; fr.isPickable = false;
+      fr.rotation.set(0, k * 2.39996 + rand() * .3, lerp(1.0, -.15, f) + (rand() - .5) * .2);
+      fr.scaling.setAll(lerp(.85, 1.05, f) + rand() * .12);
+      fronds.push(fr);
+    }
+    const bn = bunchSrc.createInstance('bunch'); bn.parent = crown; bn.isPickable = false;
+    const a = rand() * 6.28; bn.position.set(Math.cos(a) * .55, -.85, Math.sin(a) * .55); bn.scaling.setAll(1.3);
+    palms.push({ pos: new Vector3(x, 0, z), crown, fronds, bunch: bn, phase: rand() * 6.28 });
+  }
+  return { palms, bunchSrc };
+};
+
+const buildBike = (scene: Scene, bunchSrc: Mesh) => {
+  const root = new TransformNode('bike', scene);
+  const red = makeMat(scene, 'bike red', '#a8281c', true), dark = makeMat(scene, 'bike dark', '#1d1d1d'),
+    steel = makeMat(scene, 'bike steel', '#8a8f8c', true), wood = makeMat(scene, 'basket', '#7a5a34');
+  const lamp = makeMat(scene, 'lamp', '#ffe9a0'); lamp.emissiveColor = new Color3(.8, .7, .35);
+  part(MeshBuilder.CreateBox('frame', { width: .34, height: .3, depth: 1.2 }, scene), root, 0, .62, 0, red);
+  part(MeshBuilder.CreateBox('tank', { width: .4, height: .26, depth: .5 }, scene), root, 0, .88, .3, red);
+  part(MeshBuilder.CreateBox('seat', { width: .36, height: .12, depth: .7 }, scene), root, 0, .82, -.35, dark);
+  const fork = part(MeshBuilder.CreateCylinder('fork', { height: .85, diameter: .06, tessellation: 8 }, scene), root, 0, .58, .85, steel); fork.rotation.x = .35;
+  const bar = part(MeshBuilder.CreateCylinder('bar', { height: .72, diameter: .045, tessellation: 8 }, scene), root, 0, 1.05, .72, dark); bar.rotation.z = Math.PI / 2;
+  part(MeshBuilder.CreateSphere('lamp', { diameter: .2, segments: 8 }, scene), root, 0, .95, .92, lamp);
+  part(MeshBuilder.CreateBox('basket', { width: .8, height: .08, depth: .7 }, scene), root, 0, .78, -1.0, wood);
+  for (const sx of [-.4, .4]) part(MeshBuilder.CreateBox('basket side', { width: .05, height: .4, depth: .7 }, scene), root, sx, .98, -1.0, wood);
+  const wheel = (z: number) => {
+    const pv = new TransformNode('wheel', scene); pv.parent = root; pv.position.set(0, .36, z);
+    const t = part(MeshBuilder.CreateCylinder('tire', { height: .14, diameter: .72, tessellation: 16 }, scene), pv, 0, 0, 0, dark);
+    t.rotation.z = Math.PI / 2;
+    const h = part(MeshBuilder.CreateCylinder('hub', { height: .17, diameter: .3, tessellation: 10 }, scene), pv, 0, 0, 0, steel);
+    h.rotation.z = Math.PI / 2;
+    const sp = part(MeshBuilder.CreateBox('spoke', { width: .17, height: .62, depth: .04 }, scene), pv, 0, 0, 0, steel);
+    sp.rotation.x = .3;
+    return pv;
+  };
+  const wheelF = wheel(.9), wheelB = wheel(-.75);
+  const load: InstancedMesh[] = [];
+  for (let i = 0; i < 8; i++) {
+    const m = bunchSrc.createInstance('load'); m.parent = root; m.isPickable = false;
+    m.position.set(((i % 2) - .5) * .4, 1.12 + Math.floor(i / 4) * .35, -1.0 + (Math.floor(i / 2) % 2 - .5) * .35);
+    m.scaling.setAll(.85); m.setEnabled(false); load.push(m);
+  }
+  return { root, wheelF, wheelB, load };
+};
+
+const buildPlayer = (scene: Scene) => {
+  const root = new TransformNode('player', scene);
+  const shirt = makeMat(scene, 'shirt', '#3f6f9a'), pants = makeMat(scene, 'pants', '#4a3d2b'), skin = makeMat(scene, 'skin', '#c98f63'),
+    straw = makeMat(scene, 'straw', '#d8b868'), boot = makeMat(scene, 'boot', '#2a1d12'), wood = makeMat(scene, 'wood', '#6b4a2a'),
+    steel = makeMat(scene, 'steel2', '#aab0ad', true);
+  part(MeshBuilder.CreateCylinder('torso', { height: .75, diameterTop: .52, diameterBottom: .46, tessellation: 10 }, scene), root, 0, 1.18, 0, shirt);
+  part(MeshBuilder.CreateSphere('head', { diameter: .4, segments: 10 }, scene), root, 0, 1.76, 0, skin);
+  part(MeshBuilder.CreateCylinder('hat', { height: .2, diameterTop: .1, diameterBottom: .86, tessellation: 14 }, scene), root, 0, 1.98, 0, straw);
+  const leg = (x: number) => {
+    const p = new TransformNode('leg', scene); p.parent = root; p.position.set(x, .8, 0);
+    part(MeshBuilder.CreateCylinder('leg', { height: .8, diameter: .2, tessellation: 8 }, scene), p, 0, -.4, 0, pants);
+    part(MeshBuilder.CreateBox('boot', { width: .24, height: .16, depth: .36 }, scene), p, 0, -.78, .06, boot);
+    return p;
+  };
+  const arm = (x: number) => {
+    const p = new TransformNode('arm', scene); p.parent = root; p.position.set(x, 1.5, 0);
+    part(MeshBuilder.CreateCylinder('arm', { height: .62, diameter: .15, tessellation: 8 }, scene), p, 0, -.31, 0, shirt);
+    part(MeshBuilder.CreateSphere('hand', { diameter: .16, segments: 6 }, scene), p, 0, -.64, 0, skin);
+    return p;
+  };
+  const legL = leg(-.13), legR = leg(.13), armL = arm(-.33), armR = arm(.33);
+  // Jojos: galah panjang dengan sabit di ujung (pelepah & buah tinggi).
+  const jojos = new TransformNode('jojos', scene); jojos.parent = armR; jojos.position.y = -.64;
+  part(MeshBuilder.CreateCylinder('pole', { height: 3.4, diameter: .06, tessellation: 8 }, scene), jojos, 0, 1.3, 0, wood);
+  const sickle = part(MeshBuilder.CreateBox('sickle', { width: .55, height: .07, depth: .1 }, scene), jojos, .22, 3.05, 0, steel); sickle.rotation.z = -.45;
+  // Dodos: pahat pendek untuk memotong tandan buah.
+  const dodos = new TransformNode('dodos', scene); dodos.parent = armR; dodos.position.y = -.64;
+  part(MeshBuilder.CreateCylinder('handle', { height: .9, diameter: .05, tessellation: 8 }, scene), dodos, 0, .35, 0, wood);
+  part(MeshBuilder.CreateBox('chisel', { width: .12, height: .38, depth: .03 }, scene), dodos, 0, .98, 0, steel);
+  jojos.setEnabled(false); dodos.setEnabled(false);
+  return { root, legL, legR, armL, armR, jojos, dodos };
+};
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reset = useRef<() => void>(() => {});
   const play = useRef<() => void>(() => {});
   const shiftTarget = useRef(MENU_SHIFT);
-  const [phase, setPhase] = useState<'menu'|'transition'|'loading'|'ready'>('menu');
+  const [phase, setPhase] = useState<'menu'|'transition'|'loading'|'story'|'travel'|'field'>('menu');
+  const joy = useRef({ x: 0, y: 0 });
+  const joyBase = useRef<HTMLDivElement>(null);
+  const joyKnob = useRef<HTMLDivElement>(null);
+  const weaponRef = useRef<Weapon>('dodos');
+  const act = useRef<(k: 'cut' | 'spear') => void>(() => {});
+  const enter = useRef<() => void>(() => {});
+  const applyTool = useRef<() => void>(() => {});
+  const [weapon, setWeaponState] = useState<Weapon>('dodos');
+  const [stats, setStats] = useState({ carry: 0, loaded: 0, fronds: 0, total: 20 });
+  const [hint, setHint] = useState('');
+  const [storyIdx, setStoryIdx] = useState(0);
+  const [loadLabel, setLoadLabel] = useState('MEMUAT DUNIA SAWIT');
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState('');
   const [sceneError, setSceneError] = useState(false);
@@ -395,6 +537,12 @@ export default function App() {
   }, [phase]);
 
   // Pesan "belum tersedia" hilang sendiri.
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(''), 3200);
+    return () => clearTimeout(t);
+  }, [hint]);
+
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(''), 2600);
@@ -488,6 +636,216 @@ export default function App() {
       animateCamera(MENU_ALPHA + PLAY_ALPHA_DELTA, PLAY_BETA, PLAY_RADIUS, 75);
     };
 
+    /* ------------------------------ kebon & gameplay ------------------------------ */
+    const FC = new Vector3(600, 0, 0);
+    const bgSpots: TreeSpot[] = [];
+    for (let i = 0; i < 46; i++) {
+      const a = i / 46 * 6.283 + rand() * .3, d = 34 + rand() * 40;
+      const x = FC.x + Math.cos(a) * d, z = FC.z + 14 + Math.sin(a) * d;
+      if (Math.abs(x - FC.x) < 22 && z > FC.z + 2 && z < FC.z + 42) continue;
+      bgSpots.push({ x, z, hero: false });
+    }
+    buildPalms(scene, rand, bgSpots);
+    buildBrondolan(scene, rand, bgSpots);
+    const field = buildField(scene, rand, FC);
+    const bike = buildBike(scene, field.bunchSrc);
+    const pl = buildPlayer(scene);
+    pl.root.setEnabled(false);
+    const PARK = new Vector3(FC.x - 5, 0, FC.z + 2);
+    bike.root.position.set(PARK.x, 0, PARK.z - 46);
+    const camTarget = new TransformNode('cam target', scene);
+
+    type Fall = { n: InstancedMesh; v: Vector3; spin: Vector3; kind: 'frond' | 'bunch'; landed: boolean; life: number };
+    const falls: Fall[] = [];
+    const fallen: InstancedMesh[] = [];
+    const g = {
+      mode: 'off' as 'off' | 'arrive' | 'play', t: 0, arriveT: 0, face: 0, walk: 0, carry: 0, loaded: 0, fronds: 0,
+      pos: new Vector3(), toolOn: '' as string,
+      swing: null as null | { t: number; kind: 'cut' | 'spear'; weapon: Weapon; done: boolean },
+    };
+    const keys: Record<string, boolean> = {};
+    const sync = () => setStats({ carry: g.carry, loaded: g.loaded, fronds: g.fronds, total: field.palms.length });
+    const IDLE: Record<Weapon, number> = { jojos: .5, dodos: 1.1 };
+
+    const nearestPalm = (range: number, ok: (p: Palm) => boolean) => {
+      let best: Palm | null = null, bd = range;
+      for (const p of field.palms) {
+        const d = Math.hypot(p.pos.x - g.pos.x, p.pos.z - g.pos.z);
+        if (ok(p) && d < bd) { bd = d; best = p; }
+      }
+      return best;
+    };
+    const nearestFallen = (range: number) => {
+      let best = -1, bd = range;
+      fallen.forEach((n, i) => { const d = Math.hypot(n.position.x - g.pos.x, n.position.z - g.pos.z); if (d < bd) { bd = d; best = i; } });
+      return best;
+    };
+    const detach = (n: InstancedMesh, kind: 'frond' | 'bunch', ox: number, oz: number) => {
+      n.computeWorldMatrix(true);
+      const p = n.getAbsolutePosition().clone();
+      n.parent = null; n.position.copyFrom(p);
+      const out = new Vector3(ox, 0, oz); if (out.length() > .01) out.normalize();
+      falls.push({ n, kind, landed: false, life: 0, v: out.scale(kind === 'frond' ? 1.6 : .8).add(new Vector3(0, 1.5, 0)), spin: new Vector3(rand() * 3, rand() * 2, rand() * 3 - 1.5) });
+    };
+    const faceTo = (x: number, z: number) => { g.face = Math.atan2(x - g.pos.x, z - g.pos.z); };
+
+    act.current = (kind) => {
+      if (g.mode !== 'play' || g.swing) return;
+      const w = weaponRef.current;
+      if (kind === 'spear') { const i = nearestFallen(3); if (i >= 0) faceTo(fallen[i].position.x, fallen[i].position.z); }
+      else {
+        const p = w === 'dodos' ? nearestPalm(3.6, q => !!q.bunch) : nearestPalm(4.4, q => q.fronds.length > 0);
+        if (p) faceTo(p.pos.x, p.pos.z);
+      }
+      g.swing = { t: 0, kind, weapon: w, done: false };
+    };
+    const applyHit = (kind: 'cut' | 'spear', w: Weapon) => {
+      if (kind === 'spear') {
+        const i = nearestFallen(3);
+        if (i < 0) { setHint('Tidak ada buah di dekatmu. Potong dulu pakai Dodos.'); return; }
+        fallen[i].setEnabled(false); fallen.splice(i, 1); g.carry++; sync(); setHint('Buah ditusuk! Bawa ke motor.'); return;
+      }
+      if (w === 'dodos') {
+        const p = nearestPalm(3.6, q => !!q.bunch);
+        if (!p) { setHint('Dekati pohon yang ada buahnya.'); return; }
+        detach(p.bunch!, 'bunch', p.pos.x - g.pos.x, p.pos.z - g.pos.z); p.bunch = null; setHint('Buah jatuh! Tusuk buahnya.');
+      } else {
+        const p = nearestPalm(4.4, q => q.fronds.length > 0);
+        if (!p) { setHint('Dekati pohon yang masih punya pelepah.'); return; }
+        detach(p.fronds.pop()!, 'frond', p.pos.x - g.pos.x, p.pos.z - g.pos.z); g.fronds++; sync();
+      }
+    };
+
+    applyTool.current = () => {
+      const on = g.mode === 'play' ? weaponRef.current : '';
+      if (on === g.toolOn) return;
+      g.toolOn = on; pl.jojos.setEnabled(on === 'jojos'); pl.dodos.setEnabled(on === 'dodos');
+    };
+
+    enter.current = () => {
+      g.mode = 'arrive'; g.arriveT = 0; g.t = 0; g.swing = null;
+      bike.root.position.set(PARK.x, 0, PARK.z - 46);
+      pl.root.setEnabled(true); pl.root.parent = bike.root; pl.root.position.set(0, .08, -.35); pl.root.rotation.set(0, 0, 0);
+      pl.legL.rotation.x = pl.legR.rotation.x = -1.0; pl.armL.rotation.x = pl.armR.rotation.x = -1.2;
+      applyTool.current();
+      camTarget.position.set(PARK.x, 1.1, PARK.z - 46);
+      camera.lockedTarget = camTarget;
+      camera.alpha = -Math.PI / 2; camera.beta = 1.08; camera.radius = 10;
+      sync();
+    };
+
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      const k = e.key.toLowerCase();
+      keys[k] = down;
+      if (!down) return;
+      if (k === 'j' || k === ' ') act.current('cut');
+      else if (k === 'k') act.current('spear');
+      else if (k === '1') { weaponRef.current = 'jojos'; setWeaponState('jojos'); applyTool.current(); }
+      else if (k === '2') { weaponRef.current = 'dodos'; setWeaponState('dodos'); applyTool.current(); }
+    };
+    const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    const cleanupGame = () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
+
+    scene.onBeforeRenderObservable.add(() => {
+      if (g.mode === 'off') return;
+      const dt = Math.min(.05, engine.getDeltaTime() / 1000);
+      g.t += dt;
+      for (const p of field.palms) { p.crown.rotation.z = Math.sin(g.t * .9 + p.phase) * .025; p.crown.rotation.x = Math.cos(g.t * .7 + p.phase) * .02; }
+
+      // Buah / pelepah yang jatuh.
+      for (let i = falls.length - 1; i >= 0; i--) {
+        const f = falls[i];
+        if (!f.landed) {
+          f.v.y -= 16 * dt; f.n.position.addInPlace(f.v.scale(dt)); f.n.rotation.addInPlace(f.spin.scale(dt));
+          const gy = f.kind === 'bunch' ? .28 : .85;
+          if (f.n.position.y <= gy) {
+            f.n.position.y = gy; f.landed = true;
+            if (f.kind === 'bunch') { fallen.push(f.n); f.n.rotation.set(0, f.n.rotation.y, .4); } else f.n.rotation.z = .5;
+          }
+        } else if (f.kind === 'frond') {
+          f.life += dt;
+          if (f.life > 6) { f.n.setEnabled(false); falls.splice(i, 1); }
+        } else falls.splice(i, 1);
+      }
+
+      if (g.mode === 'arrive') {
+        const remain = PARK.z - bike.root.position.z;
+        if (remain > .05) {
+          const sp = Math.max(2.5, Math.min(13, remain * 2.2)), step = Math.min(remain, sp * dt);
+          bike.root.position.z += step;
+          bike.wheelF.rotation.x += step / .36; bike.wheelB.rotation.x += step / .36;
+        } else {
+          g.arriveT += dt;
+          if (g.arriveT > .8) {
+            pl.root.parent = null; g.pos.set(PARK.x + 1.8, 0, PARK.z); g.face = 0;
+            pl.root.position.copyFrom(g.pos); pl.root.rotation.set(0, 0, 0);
+            pl.legL.rotation.x = pl.legR.rotation.x = 0; pl.armL.rotation.x = 0;
+            g.mode = 'play'; applyTool.current();
+            setHint('Motor sudah diparkir. Potong pelepah (Jojos) & buah (Dodos)!');
+          }
+        }
+        const tp = bike.root.position;
+        camTarget.position.set(tp.x, 1.1, tp.z);
+        return;
+      }
+
+      // ---- mode main ----
+      const K = keys;
+      let jx = joy.current.x, jy = joy.current.y;
+      if (!jx && !jy) { jx = (K['d'] || K['arrowright'] ? 1 : 0) - (K['a'] || K['arrowleft'] ? 1 : 0); jy = (K['w'] || K['arrowup'] ? 1 : 0) - (K['s'] || K['arrowdown'] ? 1 : 0); }
+      const mag = Math.min(1, Math.hypot(jx, jy));
+      const busy = !!g.swing;
+      if (mag > .12 && !busy) {
+        const sp = 4.4 * mag;
+        g.pos.x += jx / Math.hypot(jx, jy) * sp * dt; g.pos.z += jy / Math.hypot(jx, jy) * sp * dt;
+        let da = Math.atan2(jx, jy) - g.face; da = Math.atan2(Math.sin(da), Math.cos(da));
+        g.face += da * Math.min(1, dt * 12);
+        g.walk += sp * dt * 2.4;
+      }
+      // Tabrakan: batang sawit, motor, batas kebon.
+      for (const p of field.palms) {
+        const dx = g.pos.x - p.pos.x, dz = g.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+        if (d < .9 && d > .001) { g.pos.x = p.pos.x + dx / d * .9; g.pos.z = p.pos.z + dz / d * .9; }
+      }
+      { const dx = g.pos.x - PARK.x, dz = g.pos.z - PARK.z, d = Math.hypot(dx, dz);
+        if (d < 1.4 && d > .001) { g.pos.x = PARK.x + dx / d * 1.4; g.pos.z = PARK.z + dz / d * 1.4; } }
+      g.pos.x = Math.max(FC.x - 22, Math.min(FC.x + 22, g.pos.x));
+      g.pos.z = Math.max(FC.z - 10, Math.min(FC.z + 40, g.pos.z));
+
+      // Muat buah ke motor kalau dekat.
+      if (g.carry > 0 && Math.hypot(g.pos.x - PARK.x, g.pos.z - PARK.z) < 3.4) {
+        g.loaded += g.carry; g.carry = 0;
+        bike.load.forEach((m, i) => m.setEnabled(i < g.loaded)); sync();
+        setHint(g.loaded >= field.palms.length ? 'Semua buah sudah dimuat. Panen selesai! 🎉' : 'Buah dimuat ke motor.');
+      }
+
+      // Animasi badan.
+      pl.root.position.set(g.pos.x, Math.abs(Math.sin(g.walk)) * .05 * (mag > .12 && !busy ? 1 : 0) + Math.sin(g.t * 2) * .008, g.pos.z);
+      pl.root.rotation.y = g.face;
+      const moving = mag > .12 && !busy, sw = Math.sin(g.walk) * .7;
+      pl.legL.rotation.x = moving ? sw : pl.legL.rotation.x * .8;
+      pl.legR.rotation.x = moving ? -sw : pl.legR.rotation.x * .8;
+      pl.armL.rotation.x = moving ? -sw * .6 : pl.armL.rotation.x * .8;
+      const w = g.swing ? g.swing.weapon : weaponRef.current;
+      let armX = -.5 + (moving ? sw * .15 : 0), tilt = IDLE[w];
+      if (g.swing) {
+        const s = g.swing, dur = .55; s.t += dt;
+        const k = Math.sin(Math.PI * Math.min(1, s.t / dur));
+        armX = -.5 - (s.kind === 'cut' && w === 'jojos' ? .6 : 1.0) * k;
+        tilt = IDLE[w] + (s.kind === 'spear' ? .5 : w === 'dodos' ? 1.1 : -.3) * k;
+        if (!s.done && s.t >= dur * .5) { s.done = true; applyHit(s.kind, s.weapon); }
+        if (s.t >= dur) g.swing = null;
+      }
+      pl.armR.rotation.x = armX;
+      pl.jojos.rotation.x = tilt - armX; pl.dodos.rotation.x = tilt - armX;
+      applyTool.current();
+
+      camTarget.position.x += (g.pos.x - camTarget.position.x) * Math.min(1, dt * 6);
+      camTarget.position.z += (g.pos.z + 1.5 - camTarget.position.z) * Math.min(1, dt * 6);
+      camTarget.position.y = 1.2;
+    });
+
     engine.runRenderLoop(()=>scene.render());
     const resize=()=>{
       const el=canvas.current;
@@ -504,7 +862,7 @@ export default function App() {
     window.addEventListener('resize',resize);
     window.addEventListener('orientationchange',resize);
     viewport?.addEventListener('resize',resize);
-    return ()=>{observer.disconnect();window.removeEventListener('resize',resize);window.removeEventListener('orientationchange',resize);viewport?.removeEventListener('resize',resize);scene.dispose();engine.dispose();};
+    return ()=>{observer.disconnect();window.removeEventListener('resize',resize);window.removeEventListener('orientationchange',resize);viewport?.removeEventListener('resize',resize);cleanupGame();scene.dispose();engine.dispose();};
     } catch (error) {
       console.error('Babylon scene failed:', error);
       setSceneError(true);
@@ -518,15 +876,42 @@ export default function App() {
 
   const start=()=>{
     if (phase!=='menu') return;
-    fullscreen(); setNotice(''); setProgress(0); setPhase('transition'); play.current();
+    fullscreen(); setLoadLabel('MEMUAT DUNIA SAWIT'); setNotice(''); setProgress(0); setPhase('transition'); play.current();
     startTimer.current=setTimeout(()=>{
       setPhase('loading'); let n=0;
       timer.current=setInterval(()=>{
         n=Math.min(100,n+5); setProgress(n);
-        if(n===100){if(timer.current) clearInterval(timer.current);setPhase('ready');}
+        if(n===100){if(timer.current) clearInterval(timer.current);setStoryIdx(0);setPhase('story');}
       },100);
     },1250);
   };
+
+  const travel=()=>{
+    if(timer.current) clearInterval(timer.current);
+    setLoadLabel('BERANGKAT KE KEBON'); setProgress(0); setPhase('travel'); let n=0;
+    timer.current=setInterval(()=>{
+      n=Math.min(100,n+4); setProgress(n);
+      if(n>=100){if(timer.current) clearInterval(timer.current);enter.current();setPhase('field');}
+    },90);
+  };
+  const nextStory=()=>{ if(storyIdx<STORY.length-1) setStoryIdx(storyIdx+1); else travel(); };
+  useEffect(()=>{
+    if(phase!=='story') return;
+    const t=setTimeout(nextStory,3600);
+    return ()=>clearTimeout(t);
+  });
+
+  const pickWeapon=(w: Weapon)=>{ weaponRef.current=w; setWeaponState(w); applyTool.current(); };
+  const moveJoy=(e: React.PointerEvent)=>{
+    const b=joyBase.current; if(!b) return;
+    const r=b.getBoundingClientRect(), R=r.width/2, lim=R*.7;
+    let dx=e.clientX-(r.left+R), dy=e.clientY-(r.top+R);
+    const m=Math.hypot(dx,dy); if(m>lim){dx*=lim/m;dy*=lim/m;}
+    joy.current={x:dx/lim,y:-dy/lim};
+    if(joyKnob.current) joyKnob.current.style.transform=`translate(${dx}px,${dy}px)`;
+  };
+  const endJoy=()=>{ joy.current={x:0,y:0}; if(joyKnob.current) joyKnob.current.style.transform='translate(0,0)'; };
+  const press=(fn:()=>void)=>(e: React.PointerEvent)=>{ e.preventDefault(); fn(); };
 
   // Menu tetap tampil selama transisi supaya bisa fade-out, bukan hilang mendadak.
   const menuShown = phase==='menu' || phase==='transition';
@@ -544,8 +929,27 @@ export default function App() {
         {notice && <p role="status">{notice}</p>}
       </nav>
     </div>}
-    {phase==='loading' && <section className="loading-ui"><span>MEMUAT DUNIA SAWIT</span><div className="track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
-    {phase==='ready' && <section className="ready-ui"><h2>Area sawit siap</h2><button onClick={()=>{reset.current();setProgress(0);setPhase('menu');}}>Kembali ke menu</button></section>}
+    {(phase==='loading'||phase==='travel') && <section className="loading-ui"><span>{loadLabel}</span><div className="track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
+    {phase==='story' && <section className="story" onClick={nextStory}>
+      <div className="story-card" key={storyIdx}><i aria-hidden="true">{STORY[storyIdx].icon}</i><p>{STORY[storyIdx].text}</p></div>
+      <div className="story-dots">{STORY.map((_,i)=><b key={i} className={i<=storyIdx?'on':''} />)}</div>
+      <small>Ketuk untuk lanjut</small>
+      <button className="story-skip" onClick={e=>{e.stopPropagation();travel();}}>Lewati ›</button>
+    </section>}
+    {phase==='field' && <>
+      <div className="hud"><b>🌴 Buah di motor {stats.loaded}/{stats.total}</b><span>Dipanggul {stats.carry} · Pelepah {stats.fronds}</span></div>
+      <button className="exit" onClick={()=>location.reload()} aria-label="Keluar">✕</button>
+      {hint && <p className="hint" role="status">{hint}</p>}
+      <div className="joy" ref={joyBase} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);moveJoy(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) moveJoy(e);}} onPointerUp={endJoy} onPointerCancel={endJoy}><div className="knob" ref={joyKnob} /></div>
+      <div className="actions">
+        <div className="weapons">
+          <button className={weapon==='jojos'?'on':''} onPointerDown={press(()=>pickWeapon('jojos'))}>Jojos</button>
+          <button className={weapon==='dodos'?'on':''} onPointerDown={press(()=>pickWeapon('dodos'))}>Dodos</button>
+        </div>
+        <button className="act main" onPointerDown={press(()=>act.current('cut'))}>{weapon==='dodos'?'Dodos Buah':'Jojos Pelepah'}</button>
+        <button className="act" onPointerDown={press(()=>act.current('spear'))}>Tusuk Buah</button>
+      </div>
+    </>}
     <div className="rotate" role="alert"><i className="rotate-icon" aria-hidden="true" /><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Aktifkan landscape &amp; fullscreen</button></div>
   </main>;
 }

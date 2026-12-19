@@ -1,0 +1,33 @@
+/* ---------- Cerita (layar hitam) ---------- */
+.story{position:absolute;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;animation:fade-in .7s ease both;cursor:pointer}
+.story-card{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:min(80%,560px);animation:story-in .9s ease both}
+.story-card i{font-style:normal;font-size:clamp(34px,9vh,64px)}
+.story-card p{margin:0;font-family:Georgia,serif;font-size:clamp(16px,3.2vh,26px);line-height:1.45;color:#fff0d1;text-wrap:balance}
+.story-dots{display:flex;gap:8px}
+.story-dots b{width:8px;height:8px;border-radius:50%;background:#3a3a33;transition:background .4s}
+.story-dots b.on{background:#e6b45e}
+.story small{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));color:#8b8470;font-size:12px}
+.game .story-skip{position:absolute;top:var(--safe-t);right:var(--safe-r);background:transparent;border-color:#5b5442;box-shadow:none;min-height:36px}
+@keyframes story-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ---------- Transisi ke kebon ---------- */
+.travel .shade{background:#000}
+.field .shade{background:transparent}
+.travel .loading-ui{z-index:6}
+
+/* ---------- HUD kebon ---------- */
+.hud{position:absolute;z-index:3;top:var(--safe-t);left:var(--safe-l);display:grid;gap:2px;padding:8px 12px;border-radius:10px;background:rgba(20,26,18,.62);font-size:clamp(12px,1.8vh,15px);text-shadow:0 1px 3px #000}
+.hud span{color:#f2dfbb;font-size:.9em}
+.game .exit{position:absolute;z-index:3;top:var(--safe-t);right:var(--safe-r);min-height:38px;width:38px;padding:0;text-align:center;background:rgba(20,26,18,.62)}
+.hint{position:absolute;z-index:3;top:calc(var(--safe-t) + 52px);left:50%;transform:translateX(-50%);margin:0;max-width:min(70%,440px);padding:8px 14px;border-radius:20px;background:rgba(20,26,18,.78);color:#fff0d1;font-size:clamp(12px,1.9vh,15px);text-align:center;animation:fade-in .25s ease both}
+
+/* ---------- Joystick (kiri) & tombol aksi (kanan) ---------- */
+.joy{position:absolute;z-index:3;left:var(--safe-l);bottom:calc(var(--safe-b) + 8px);width:clamp(130px,32vh,190px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,240,209,.16),rgba(255,240,209,.07));border:2px solid rgba(255,240,209,.4);touch-action:none}
+.joy .knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(237,172,78,.85);border:2px solid #fff0d1;box-shadow:0 3px 8px rgba(0,0,0,.4);pointer-events:none}
+.actions{position:absolute;z-index:3;right:var(--safe-r);bottom:calc(var(--safe-b) + 8px);display:grid;gap:10px;justify-items:end}
+.weapons{display:flex;gap:6px}
+.game .weapons button{min-height:38px;padding:6px 12px;text-align:center;background:rgba(41,45,33,.85);touch-action:none}
+.game .weapons button.on{background:#c47a28;border-color:#f5b967;color:#fff5db}
+.game .act{width:clamp(96px,22vh,132px);min-height:clamp(52px,12vh,70px);text-align:center;border-radius:36px;background:rgba(41,45,33,.9);touch-action:none}
+.game .act.main{background:#c47a28;border-color:#f5b967;color:#fff5db}
