@@ -11,12 +11,21 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [sceneError, setSceneError] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const fullscreen = () => {
-    const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  const lockLandscape = async () => {
     const orientation = screen.orientation as ScreenOrientation & { lock?: (v: string) => Promise<void> };
-    orientation?.lock?.('landscape').catch(() => {});
+    try { await orientation?.lock?.('landscape'); } catch { /* Browser may require a gesture. */ }
   };
+  const fullscreen = async () => {
+    const el = document.documentElement;
+    try {
+      if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen();
+    } catch { /* Fullscreen may be blocked by the browser. */ }
+    await lockLandscape();
+  };
+  useEffect(() => {
+    // Installed PWAs may lock orientation without a gesture on supported devices.
+    void lockLandscape();
+  }, []);
   useEffect(() => {
     if (!canvas.current) return;
     try {
@@ -120,6 +129,6 @@ export default function App() {
     </>}
     {phase==='loading' && <section className="loading-ui"><span>MEMUAT DUNIA SAWIT</span><div className="track"><i style={{width:progress+'%'}} /></div><b>{progress}%</b></section>}
     {phase==='ready' && <section className="ready-ui"><h2>Area sawit siap</h2><button onClick={()=>{reset.current();setProgress(0);setPhase('menu');}}>Kembali ke menu</button></section>}
-    <div className="rotate"><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Fullscreen</button></div>
+    <div className="rotate"><strong>Putar perangkat</strong><p>Gunakan mode landscape untuk bermain.</p><button onClick={fullscreen}>Aktifkan landscape &amp; fullscreen</button></div>
   </main>;
 }
