@@ -9,6 +9,7 @@ export default function App() {
   const [phase, setPhase] = useState<'menu'|'transition'|'loading'|'ready'>('menu');
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState('');
+  const [sceneError, setSceneError] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const fullscreen = () => {
     const el = document.documentElement;
@@ -18,6 +19,7 @@ export default function App() {
   };
   useEffect(() => {
     if (!canvas.current) return;
+    try {
     const engine = new Engine(canvas.current, true, { preserveDrawingBuffer: true, stencil: true });
     const scene = new Scene(engine);
     scene.clearColor = new Color4(.055,.095,.075,1);
@@ -87,6 +89,10 @@ export default function App() {
     engine.runRenderLoop(()=>scene.render());
     const resize=()=>engine.resize(); window.addEventListener('resize',resize);
     return ()=>{window.removeEventListener('resize',resize);scene.dispose();engine.dispose();};
+    } catch (error) {
+      console.error('Babylon scene failed:', error);
+      setSceneError(true);
+    }
   },[]);
   useEffect(()=>()=>{if(timer.current) clearInterval(timer.current);},[]);
   const start=()=>{
@@ -101,6 +107,7 @@ export default function App() {
   };
   return <main className={'game '+phase}>
     <canvas ref={canvas} aria-label="Scene buah sawit 3D" />
+    {sceneError && <div className="scene-fallback" role="status"><strong>Mode grafis sederhana</strong><p>WebGL tidak tersedia di perangkat ini.</p></div>}
     <div className="shade" />
     {phase==='menu' && <>
       <header className="brand"><span className="eyebrow">SAWIT REPEE</span><h1>Penyawits<br/><em>Gilak</em></h1><p>Gilak kan aja nya sawit bapak mu itu</p></header>
