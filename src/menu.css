@@ -1,0 +1,23 @@
+.game{position:relative;isolation:isolate;color:#f8efdb;background:#263126;font-family:system-ui,sans-serif}
+.game canvas{position:absolute;inset:0;width:100%;height:100%}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(15,22,15,.82),transparent 43%,transparent 62%,rgba(15,22,15,.48)),linear-gradient(0deg,rgba(18,20,13,.35),transparent 35%)}
+.brand{position:absolute;left:5%;top:17%;max-width:43%;text-shadow:0 3px 12px #201b10}
+.eyebrow,.loading-ui span{font-size:clamp(10px,1.4vw,16px);letter-spacing:.23em;font-weight:800;color:#e6b45e}
+.brand h1{font-family:Georgia,serif;font-size:clamp(34px,6.5vw,110px);line-height:.94;letter-spacing:-.055em;margin:12px 0;color:#fff0d1}
+.brand h1 em{font-style:normal;color:#e6a54d}
+.brand p{font-size:clamp(12px,1.8vw,26px);line-height:1.4;max-width:26em;color:#f2dfbb}
+.menu{position:absolute;right:4%;top:50%;transform:translateY(-50%);display:grid;gap:clamp(8px,1.5vh,18px);width:clamp(125px,19vw,280px)}
+.game button{font:inherit;cursor:pointer;color:#f8e9cc;border:1px solid #a58b5d;border-radius:8px;background:#292d21;box-shadow:0 3px 0 #15190f;padding:clamp(9px,1.6vh,20px) 14px;font-weight:750;text-align:left;transition:background .15s,transform .15s}
+.game button:active{transform:translateY(2px);box-shadow:none}
+.game button:focus-visible{outline:3px solid #ffe0a0;outline-offset:3px}
+.game button.primary{background:#c47a28;color:#fff5db;border-color:#f5b967}
+.menu button span{display:inline-block;width:1.6em}
+.menu p{font-size:12px;margin:0;color:#f6dfae}
+.loading .shade,.ready .shade{background:linear-gradient(0deg,rgba(19,23,15,.88),transparent 45%)}
+.loading-ui,.ready-ui{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:min(55%,520px);text-align:center}
+.track{height:10px;border-radius:20px;background:#27291c;border:1px solid #a88b55;overflow:hidden;margin:12px 0}
+.track i{display:block;height:100%;background:#edac4e;transition:width .12s linear}
+.ready-ui{bottom:5%}.ready-ui button{display:inline-block}
+.rotate{display:none}
+@media(orientation:portrait){.rotate{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#20291c;text-align:center;padding:24px}.rotate button{text-align:center}.brand,.menu{display:none}}
+@media(prefers-reduced-motion:reduce){.game button,.track i{transition:none}}
