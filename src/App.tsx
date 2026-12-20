@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation, QuadraticEase, EasingFunction, Matrix, Quaternion, VertexData, VertexBuffer, DynamicTexture, Material, TransformNode, InstancedMesh } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight, MeshBuilder, Color3, Color4, StandardMaterial, Mesh, Animation, QuadraticEase, EasingFunction, Matrix, Quaternion, VertexData, VertexBuffer, DynamicTexture, Material, TransformNode, InstancedMesh, Texture } from '@babylonjs/core';
 import './menu.css';
 import './game.css';
 
@@ -85,36 +85,13 @@ const buildSky = (scene: Scene) => {
 };
 
 const buildGround = (scene: Scene) => {
-  const size = 256;
-  const tex = new DynamicTexture('ground tex', { width: size, height: size }, scene, true);
-  const c = ctx2d(tex);
-  const r = makeRng(7);
-  c.fillStyle = '#58482d'; c.fillRect(0, 0, size, size);
-  const palette = ['#4d3f28', '#665434', '#5a6a39', '#4b5a2f', '#6f5b38', '#3e3222'];
-  for (let i = 0; i < 520; i++) {
-    const x = r() * size, y = r() * size, rad = 3 + r() * 14;
-    const ry = rad * (.45 + r() * .5), rot = r() * 3;
-    c.fillStyle = palette[Math.floor(r() * palette.length)];
-    c.globalAlpha = .16 + r() * .24;
-    // Digambar di 9 posisi supaya tekstur menyambung mulus saat diulang.
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
-      c.beginPath(); c.ellipse(x + dx, y + dy, rad, ry, rot, 0, Math.PI * 2); c.fill();
-    }
-  }
-  c.globalAlpha = .5; c.lineWidth = 1.2;
-  for (let i = 0; i < 900; i++) {
-    const x = r() * size, y = r() * size;
-    c.strokeStyle = r() < .6 ? '#7d8a45' : '#8a7740';
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - .5) * 3, y - 2 - r() * 4); c.stroke();
-  }
-  c.globalAlpha = 1;
-  tex.update();
+  const SIZE = 2400;
+  const tex = new Texture("textures/soil-ground.png", scene);
+  tex.uScale = tex.vScale = SIZE / 9;
   tex.anisotropicFilteringLevel = 8;
   const mat = new StandardMaterial('ground mat', scene);
   mat.diffuseTexture = tex;
   mat.specularColor = Color3.Black();
-  const SIZE = 2400;
-  tex.uScale = tex.vScale = SIZE / 9;
   const ground = MeshBuilder.CreateGround('soil', { width: SIZE, height: SIZE, subdivisions: 1 }, scene);
   ground.material = mat; ground.isPickable = false; ground.position.y = -.08;
 };
@@ -181,81 +158,21 @@ const planTrees = (rand: () => number): TreeSpot[] => {
 };
 
 const makePalmParts = (scene: Scene) => {
-  // Batang realistis: tekstur bekas pelepah dengan shading 3D, pola spiral phyllotaxy.
-  const tt = new DynamicTexture('trunk tex', { width: 256, height: 512 }, scene, true);
-  const c = ctx2d(tt);
-  // Warna dasar batang tua: abu kecokelatan, bervariasi.
-  c.fillStyle = '#4d3b2a'; c.fillRect(0, 0, 256, 512);
-  // Retakan vertikal halus.
-  c.strokeStyle = '#332218'; c.lineWidth = .7; c.globalAlpha = .35;
-  for (let i = 0; i < 55; i++) {
-    const bx = 12 + Math.random() * 232, by = Math.random() * 512;
-    c.beginPath(); c.moveTo(bx, by); c.bezierCurveTo(bx + (Math.random() - .5) * 18, by + 30, bx + (Math.random() - .5) * 14, by + 70, bx + (Math.random() - .5) * 8, by + 110); c.stroke();
-  }
-  c.globalAlpha = 1;
-  // Bekas pelepah: bentuk belah ketupat, tersusun spiral (8 jalur).
-  const spirals = 8, perRow = 8;
-  for (let row = 0; row < 22; row++) {
-    const y = 12 + row * 23.3;
-    const off = (row * 37) % perRow;
-    for (let col = 0; col < perRow; col++) {
-      const x = 10 + col * 32 + (row % 2) * 16;
-      // Bayangan bawah (cekungan) — warna gelap.
-      c.fillStyle = '#2a1a0e'; c.beginPath();
-      c.ellipse(x, y + 5, 14, 7.5, -.08, 0, Math.PI * 2); c.fill();
-      // Area tengah — warna batang terekspos.
-      c.fillStyle = '#7a6040'; c.beginPath();
-      c.ellipse(x, y, 12.5, 6.5, -.05, 0, Math.PI * 2); c.fill();
-      // Sorotan atas (tonjolan) — warna terang.
-      c.fillStyle = '#9e845c'; c.beginPath();
-      c.ellipse(x, y - 4.5, 10, 4.8, -.03, Math.PI * .85, Math.PI * 2.15); c.fill();
-      // Tepi bekas pelepah — garis gelap.
-      c.strokeStyle = '#1f130a'; c.lineWidth = 1.3;
-      c.beginPath(); c.ellipse(x, y, 12.5, 6.5, -.05, 0, Math.PI * 2); c.stroke();
-      // Garis tengah horizontal bekas pelepah.
-      c.strokeStyle = '#5c3d24'; c.lineWidth = .8;
-      c.beginPath(); c.ellipse(x, y - 1, 10, 2.5, 0, 0, Math.PI * 2); c.stroke();
-    }
-  }
-  // Lumut & noda di beberapa titik.
-  c.fillStyle = '#4a6b2e'; c.globalAlpha = .18;
-  for (let i = 0; i < 30; i++) { c.beginPath(); c.ellipse(40 + Math.random() * 176, Math.random() * 512, 6 + Math.random() * 18, 3 + Math.random() * 8, Math.random() * 3, 0, Math.PI * 2); c.fill(); }
-  c.globalAlpha = 1;
-  tt.update(); tt.wrapU = 1; tt.wrapV = 1; tt.anisotropicFilteringLevel = 8;
+  // Batang: pakai tekstur PNG fotorealistik.
+  const trunkTex = new Texture("textures/trunk-bark.png", scene);
+  trunkTex.wrapU = 1; trunkTex.wrapV = 1; trunkTex.anisotropicFilteringLevel = 8;
   const trunkMat = new StandardMaterial('trunk mat', scene);
-  trunkMat.diffuseTexture = tt; trunkMat.specularColor = new Color3(.04, .03, .02); trunkMat.specularPower = 4;
+  trunkMat.diffuseTexture = trunkTex; trunkMat.specularColor = new Color3(.04, .03, .02); trunkMat.specularPower = 4;
   const trunk = MeshBuilder.CreateCylinder('trunk', { height: 1, diameterBottom: .88, diameterTop: .56, tessellation: 16 }, scene);
   trunk.bakeTransformIntoVertices(Matrix.Translation(0, .5, 0));
   trunk.material = trunkMat;
 
-  // Pelepah realistis: tekstur anak daun menyirip kanan-kiri, midrib tegas.
-  const ft = new DynamicTexture('frond tex', { width: 512, height: 256 }, scene, true);
-  const fc = ctx2d(ft);
-  fc.clearRect(0, 0, 512, 256);
-  // Midrib (ibu tulang daun) — cokelat kekuningan.
-  fc.strokeStyle = '#a08040'; fc.lineWidth = 9; fc.lineCap = 'round';
-  fc.beginPath(); fc.moveTo(0, 128); fc.quadraticCurveTo(240, 126, 512, 124); fc.stroke();
-  fc.strokeStyle = '#c8a858'; fc.lineWidth = 4.5;
-  fc.beginPath(); fc.moveTo(0, 128); fc.quadraticCurveTo(240, 127, 512, 125); fc.stroke();
-  // Anak daun kiri & kanan — gradasi hijau natural.
-  const greens = ['#3d6b1e', '#4f8a28', '#366018', '#5d9e30', '#2d5014', '#68a838', '#447a20', '#3a5e1a'];
-  fc.lineWidth = 2.5; fc.lineCap = 'round';
-  for (let i = 0; i < 48; i++) {
-    const t = (i + .5) / 48, bx = t * 512, mx = t < .45 ? t * 1.55 : 1 - (1 - t) * .7;
-    const baseY = 128 - Math.sin(t * .7) * 3;
-    for (const side of [-1, 1]) {
-      const len = 44 + (1 - Math.abs(t - .5) * 2) * 22;
-      const cx = bx + 18 * side, cy = baseY + side * len * .55, ex = bx, ey = baseY + side * len;
-      fc.strokeStyle = greens[Math.floor(t * greens.length)];
-      fc.globalAlpha = .7 + t * .2;
-      fc.beginPath(); fc.moveTo(bx, baseY); fc.quadraticCurveTo(cx, cy, ex, ey); fc.stroke();
-    }
-  }
-  fc.globalAlpha = 1;
-  ft.hasAlpha = true; ft.update(); ft.anisotropicFilteringLevel = 8;
+  // Pelepah: pakai tekstur PNG daun sawit.
+  const frondTex = new Texture("textures/palm-frond.png", scene);
+  frondTex.hasAlpha = true; frondTex.anisotropicFilteringLevel = 8;
   const frondMat = new StandardMaterial('frond mat', scene);
-  frondMat.diffuseTexture = ft; frondMat.useAlphaFromDiffuseTexture = true;
-  frondMat.transparencyMode = Material.MATERIAL_ALPHATEST; frondMat.alphaCutOff = .35;
+  frondMat.diffuseTexture = frondTex; frondMat.useAlphaFromDiffuseTexture = true;
+  frondMat.transparencyMode = Material.MATERIAL_ALPHATEST; frondMat.alphaCutOff = .3;
   frondMat.backFaceCulling = false; frondMat.twoSidedLighting = true; frondMat.specularColor = new Color3(.06, .1, .04); frondMat.specularPower = 12;
 
   // Mesh pelepah: pita V dengan midrib alami, ujung meruncing.
@@ -450,26 +367,9 @@ const grassAmount = (x: number, z: number, y: number) =>
   clamp01(.3 + 1.1 * (vnoise(x * .035, z * .035) - .5) + .2 * (vnoise(x * .4, z * .4) - .5) - y * .05);
 
 const makeTerrainMat = (scene: Scene) => {
-  const size = 256, tex = new DynamicTexture('terrain tex', { width: size, height: size }, scene, true);
-  const c = ctx2d(tex), r = makeRng(21);
-  c.fillStyle = '#d2cab6'; c.fillRect(0, 0, size, size);
-  const pal = ['#b7ae98', '#e4ddca', '#a8a28c', '#d8d0a6', '#c2b9a0'];
-  for (let i = 0; i < 700; i++) {
-    const x = r() * size, y = r() * size, rad = 2 + r() * 10, ry = rad * (.4 + r() * .5), rot = r() * 3;
-    c.fillStyle = pal[Math.floor(r() * pal.length)]; c.globalAlpha = .18 + r() * .28;
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) { c.beginPath(); c.ellipse(x + dx, y + dy, rad, ry, rot, 0, 6.3); c.fill(); }
-  }
-  // Helai rumput pendek-pendek yang rapat.
-  c.lineCap = 'round';
-  for (let i = 0; i < 4200; i++) {
-    const x = r() * size, y = r() * size, len = 3 + r() * 7, lean = (r() - .5) * 5, tone = r();
-    c.globalAlpha = .5 + r() * .4; c.lineWidth = .9 + r() * .8;
-    c.strokeStyle = tone < .3 ? '#f4f0dc' : tone < .65 ? '#fffbe8' : '#7c7560';
-    for (const dx of [-size, 0, size]) {
-      c.beginPath(); c.moveTo(x + dx, y); c.quadraticCurveTo(x + dx + lean * .3, y - len * .6, x + dx + lean, y - len); c.stroke();
-    }
-  }
-  c.globalAlpha = 1; tex.update(); tex.anisotropicFilteringLevel = 8;
+  const tex = new Texture("textures/grass-ground.png", scene);
+  tex.uScale = tex.vScale = 24;
+  tex.anisotropicFilteringLevel = 8;
   const m = new StandardMaterial('terrain mat', scene);
   m.diffuseTexture = tex; m.specularColor = Color3.Black(); m.backFaceCulling = false;
   return m;
@@ -655,137 +555,43 @@ const flatMesh = (scene: Scene, quads: number[][][]) => {
 };
 
 // Motor roda tiga dengan bak kerangka besi (keranjang) seperti di foto.
+// Motor MX King: billboard fotorealistik pakai PNG.
 const buildBike = (scene: Scene, bunchSrc: Mesh) => {
   const root = new TransformNode('bike', scene);
-  const black = makeMat(scene, 'bike black', '#181818', true), metal = makeMat(scene, 'bike metal', '#3a3e40', true),
-    steel = makeMat(scene, 'bike steel', '#a8aeb4', true), red = makeMat(scene, 'bike red', '#c43020', true),
-    rubber = makeMat(scene, 'rubber', '#111111'), cageM = makeMat(scene, 'cage', '#1a1c20', true),
-    brown = makeMat(scene, 'bike brown', '#3a2818');
-  const lamp = makeMat(scene, 'lamp', '#fff8d0'); lamp.emissiveColor = new Color3(.9, .82, .5);
-  // Rangka utama: pipa baja kotak.
-  part(MeshBuilder.CreateBox('beam', { width: .36, height: .18, depth: 2.2 }, scene), root, 0, .54, .08, black);
-  // Mesin: lebih detail.
-  part(MeshBuilder.CreateBox('engine block', { width: .52, height: .44, depth: .52 }, scene), root, 0, .48, .15, metal);
-  part(MeshBuilder.CreateCylinder('cyl head', { height: .32, diameter: .28, tessellation: 12 }, scene), root, 0, .8, .2, metal);
-  // Knalpot.
-  part(MeshBuilder.CreateCylinder('exhaust', { height: 1.4, diameter: .06, tessellation: 8 }, scene), root, .25, .5, -.3, steel);
-  // Tangki bensin.
-  part(MeshBuilder.CreateBox('tank', { width: .38, height: .24, depth: .54 }, scene), root, 0, 1.0, .5, black);
-  // Jok: lebih tebal, bertekstur.
-  part(MeshBuilder.CreateBox('seat', { width: .42, height: .14, depth: .66 }, scene), root, 0, .9, -.08, brown);
-  // Gardan belakang + as roda.
-  part(MeshBuilder.CreateBox('axle', { width: 1.9, height: .12, depth: .14 }, scene), root, 0, .44, -1.12, steel);
-  part(MeshBuilder.CreateBox('diff', { width: .32, height: .26, depth: .32 }, scene), root, 0, .48, -1.12, metal);
-  // Spakbor belakang.
-  for (const sx of [-1, 1]) {
-    const fb = MeshBuilder.CreateBox('rear fender', { width: .04, height: .3, depth: .5 }, scene);
-    part(fb, root, sx * .75, .55, -.95, black);
-  }
+  // Billboard plane dengan tekstur MX King.
+  const bikePlane = MeshBuilder.CreatePlane('bike sprite', { width: 3.2, height: 2.2 }, scene);
+  bikePlane.parent = root;
+  bikePlane.position.y = 1.1;
+  bikePlane.billboardMode = Mesh.BILLBOARDMODE_Y;
+  const bikeTex = new Texture("textures/mx-king.png", scene);
+  bikeTex.hasAlpha = true;
+  const bikeMat = new StandardMaterial('bike sprite mat', scene);
+  bikeMat.diffuseTexture = bikeTex;
+  bikeMat.useAlphaFromDiffuseTexture = true;
+  bikeMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
+  bikeMat.backFaceCulling = false;
+  bikeMat.specularColor = Color3.Black();
+  bikePlane.material = bikeMat;
+  bikePlane.isPickable = false;
 
-  // Bak kerangka besi: struktur lebih rapat & nyata seperti motor langsir.
-  const cl: Mesh[] = [], X = .78, Z0 = -.15, Z1 = -2.05, Y0 = .74, HT = .78;
-  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-    const b = MeshBuilder.CreateBox('bar', { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); cl.push(b);
-  };
-  const zc = (Z0 + Z1) / 2, len = Z0 - Z1;
-  // Rangka bawah bak.
-  bar(2 * X, .06, len, 0, Y0, zc);
-  // Tiang vertikal di keempat sudut.
-  for (const sx of [-1, 1]) for (const zz of [Z0, Z1]) bar(.06, HT, .06, sx * X, Y0 + HT / 2, zz);
-  // Rel horizontal samping (3 tingkat).
-  for (const yy of [.16, .42, HT]) {
-    for (const sx of [-1, 1]) bar(.045, .045, len, sx * X, Y0 + yy, zc);
-    bar(2 * X, .045, .045, 0, Y0 + yy, Z1);
-    bar(2 * X, .045, .045, 0, Y0 + yy, Z0);
-  }
-  // Jeruji vertikal samping (lebih rapat).
-  for (let i = 1; i < 10; i++) {
-    const z = lerp(Z0, Z1, i / 10);
-    for (const sx of [-1, 1]) bar(.035, HT, .035, sx * X, Y0 + HT / 2, z);
-  }
-  // Jeruji belakang.
-  for (let i = 1; i < 8; i++) {
-    const x = lerp(-X, X, i / 8);
-    bar(.035, HT, .035, x, Y0 + HT / 2, Z1);
-    bar(.035, HT, .035, x, Y0 + HT / 2, Z0);
-  }
-  // Palang diagonal di sisi untuk kekuatan.
-  for (const sx of [-1, 1]) {
-    const dg = MeshBuilder.CreateBox('diag', { width: .03, height: .03, depth: Math.hypot(len, HT) * .95 }, scene);
-    dg.position.set(sx * X, Y0 + HT / 2, zc);
-    dg.rotation.x = Math.atan2(HT, len);
-    cl.push(dg);
-  }
-  const cage = Mesh.MergeMeshes(cl, true, true)!; cage.parent = root; cage.material = cageM; cage.isPickable = false;
-
-  // Roda dengan tapak offroad (lebih detail).
-  const wheel = (parent: TransformNode, x: number, y: number, z: number, R: number, wd: number) => {
-    const pv = new TransformNode('wheel', scene); pv.parent = parent; pv.position.set(x, y, z);
-    const list: Mesh[] = [];
-    // Ban utama.
-    const tire = MeshBuilder.CreateCylinder('tire', { height: wd, diameter: R * 2, tessellation: 22 }, scene);
-    tire.rotation.z = Math.PI / 2; list.push(tire);
-    // Tapak: knob lebih besar dan rapat.
-    for (let i = 0; i < 22; i++) {
-      const a = i / 22 * Math.PI * 2;
-      for (let s = -1; s <= 1; s += 2) {
-        const k = MeshBuilder.CreateBox('knob', { width: wd * .42, height: .08, depth: .12 }, scene);
-        k.position.set(0, Math.cos(a) * (R + .03), Math.sin(a) * (R + .03) + s * wd * .22);
-        k.rotation.x = a; list.push(k);
-      }
-    }
-    const tm = Mesh.MergeMeshes(list, true, true)!; tm.parent = pv; tm.material = rubber; tm.isPickable = false;
-    // Velg (hub).
-    const hub = part(MeshBuilder.CreateCylinder('hub', { height: wd + .02, diameter: R * .85, tessellation: 14 }, scene), pv, 0, 0, 0, steel);
-    hub.rotation.z = Math.PI / 2;
-    // Baut velg.
-    for (let i = 0; i < 6; i++) {
-      const b = i / 6 * Math.PI * 2;
-      part(MeshBuilder.CreateCylinder('bolt', { height: .03, diameter: .025, tessellation: 6 }, scene), pv, Math.cos(b) * R * .5, Math.sin(b) * R * .5, 0, steel);
-    }
-    return pv;
-  };
-  const wheelBL = wheel(root, -.9, .44, -1.12, .44, .28), wheelBR = wheel(root, .9, .44, -1.12, .44, .28);
-
-  // Roda depan + garpu + shockbreaker merah + lampu + stang.
-  const steer = new TransformNode('steer', scene); steer.parent = root; steer.position.set(0, 0, 1.05);
-  const wheelF = wheel(steer, 0, .42, .3, .42, .26);
-  for (const sx of [-1, 1]) {
-    const f = part(MeshBuilder.CreateCylinder('fork', { height: .95, diameter: .055, tessellation: 10 }, scene), steer, sx * .16, .62, .18, steel);
-    f.rotation.x = .28;
-    const sp = part(MeshBuilder.CreateCylinder('shock', { height: .4, diameter: .085, tessellation: 10 }, scene), steer, sx * .16, .74, .14, red);
-    sp.rotation.x = .28;
-  }
-  // Spakbor depan.
-  part(MeshBuilder.CreateBox('fender', { width: .32, height: .05, depth: .66 }, scene), steer, 0, .82, .34, black);
-  // Stang.
-  const hb = part(MeshBuilder.CreateCylinder('bar', { height: .95, diameter: .035, tessellation: 10 }, scene), steer, 0, 1.18, -.06, black);
-  hb.rotation.z = Math.PI / 2;
-  // Grip stang.
-  for (const sx of [-1, 1]) {
-    part(MeshBuilder.CreateCylinder('grip', { height: .12, diameter: .045, tessellation: 8 }, scene), steer, sx * .42, 1.18, -.06, brown);
-  }
-  // Lampu depan + rumah.
-  part(MeshBuilder.CreateBox('lamp house', { width: .34, height: .32, depth: .14 }, scene), steer, 0, 1.02, .22, black);
-  const lampMesh = part(MeshBuilder.CreateSphere('lamp', { diameter: .28, segments: 12 }, scene), steer, 0, 1.02, .32, lamp);
-  lampMesh.scaling.z = .55;
-  // Kaca spion.
-  for (const sx of [-1, 1]) {
-    const mirrorStem = MeshBuilder.CreateCylinder('mirror stem', { height: .2, diameter: .02, tessellation: 6 }, scene);
-    part(mirrorStem, steer, sx * .22, 1.24, -.06, steel);
-    const mirrorGlass = MeshBuilder.CreateBox('mirror', { width: .08, height: .06, depth: .01 }, scene);
-    part(mirrorGlass, steer, sx * .3, 1.3, -.1, steel);
-  }
+  // Simulasi roda depan (untuk rotasi).
+  const steer = new TransformNode('steer', scene);
+  steer.parent = root; steer.position.set(0, .35, 1.25);
+  const wheelF = new TransformNode('wheelF', scene);
+  wheelF.parent = steer; wheelF.position.set(0, .08, .25);
 
   // Muatan tandan di bak.
   const load: InstancedMesh[] = [];
   for (let i = 0; i < 40; i++) {
-    const col = i % 4, row = Math.floor(i / 4) % 5, layer = Math.floor(i / 20), m = bunchSrc.createInstance('load');
+    const col = i % 4, row = Math.floor(i / 4) % 5, layer = Math.floor(i / 20);
+    const m = bunchSrc.createInstance('load');
     m.parent = root; m.isPickable = false;
-    m.position.set(-.52 + col * .35 + (layer ? .12 : 0), Y0 + .44 + layer * .4, -.48 - row * .34);
-    m.rotation.set(0, i * 1.7, (i % 3 - 1) * .65); m.scaling.setAll(.78); m.setEnabled(false); load.push(m);
+    m.position.set(-.5 + col * .33 + (layer ? .1 : 0), 1.05 + layer * .38, -.55 - row * .32);
+    m.rotation.set(0, i * 1.7, (i % 3 - 1) * .65);
+    m.scaling.setAll(.78); m.setEnabled(false);
+    load.push(m);
   }
-  return { root, steer, wheelF, wheelBL, wheelBR, load };
+  return { root, steer, wheelF, load };
 };
 
 const toolMats = (scene: Scene) => ({
@@ -881,75 +687,36 @@ const makeCucuk = (scene: Scene, parent: TransformNode, m: ToolMats, bunchSrc: M
   n.setEnabled(false); return { n, carry };
 };
 
-// Karakter orang kebon realistis: proporsi manusia, sendi lutut & siku, topi caping lebar, sarung tangan, bot karet.
+// Karakter petani: billboard fotorealistik pakai PNG.
 const buildPlayer = (scene: Scene, bunchSrc: Mesh) => {
   const root = new TransformNode('player', scene);
-  const shirt = makeMat(scene, 'shirt', '#4a5e48'), pants = makeMat(scene, 'pants', '#3a3830'), skin = makeMat(scene, 'skin', '#c49565'),
-    straw = makeMat(scene, 'straw', '#e8c878'), boot = makeMat(scene, 'boot', '#1a2216'), glove = makeMat(scene, 'glove', '#e0b048'),
-    scarf = makeMat(scene, 'scarf', '#b82818'), dark = makeMat(scene, 'eye', '#0a0806'), belt = makeMat(scene, 'belt', '#2a1a0e'),
-    white = makeMat(scene, 'eye white', '#fafaf5'), mouth = makeMat(scene, 'mouth', '#8b5a4a');
+  // Billboard plane dengan tekstur petani sawit.
+  const playerPlane = MeshBuilder.CreatePlane('player sprite', { width: 1.6, height: 2.4 }, scene);
+  playerPlane.parent = root;
+  playerPlane.position.y = 1.2;
+  playerPlane.billboardMode = Mesh.BILLBOARDMODE_Y;
+  const playerTex = new Texture("textures/farmer.png", scene);
+  playerTex.hasAlpha = true;
+  const playerMat = new StandardMaterial('player sprite mat', scene);
+  playerMat.diffuseTexture = playerTex;
+  playerMat.useAlphaFromDiffuseTexture = true;
+  playerMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
+  playerMat.backFaceCulling = false;
+  playerMat.specularColor = Color3.Black();
+  playerPlane.material = playerMat;
+  playerPlane.isPickable = false;
+
+  // Dummy transforms untuk kompatibilitas game loop.
+  const dummy = () => new TransformNode('dummy', scene);
+  const thighL = dummy(), thighR = dummy(), kneeL = dummy(), kneeR = dummy();
+  const armL = dummy(), armR = dummy(), elbowL = dummy(), elbowR = dummy();
+  const hand = dummy(); hand.position.set(0, 0, 0);
+  thighL.parent = root; thighR.parent = root; kneeL.parent = root; kneeR.parent = root;
+  armL.parent = root; armR.parent = root; elbowL.parent = root; elbowR.parent = root;
+
   const tm = toolMats(scene);
-  // Badan: lebih berisi.
-  const torso = part(capsule(scene, .78, .22), root, 0, 1.3, 0, shirt); torso.scaling.set(1, 1, .68);
-  part(MeshBuilder.CreateCylinder('belt', { height: .09, diameter: .44, tessellation: 14 }, scene), root, 0, .98, 0, belt).scaling.z = .72;
-  // Leher & syal.
-  part(MeshBuilder.CreateCylinder('neck', { height: .14, diameter: .12, tessellation: 10 }, scene), root, 0, 1.65, 0, skin);
-  part(MeshBuilder.CreateTorus('scarf', { diameter: .18, thickness: .065, tessellation: 14 }, scene), root, 0, 1.62, 0, scarf);
-  // Kepala: lebih detail, dengan alis, pupil, mulut.
-  const head = part(MeshBuilder.CreateSphere('head', { diameter: .28, segments: 14 }, scene), root, 0, 1.8, 0, skin);
-  head.scaling.set(.92, 1.12, 1);
-  // Hidung.
-  part(MeshBuilder.CreateSphere('nose', { diameter: .05, segments: 8 }, scene), root, 0, 1.79, .14, skin);
-  // Mata: putih + pupil.
-  for (const sx of [-1, 1]) {
-    part(MeshBuilder.CreateSphere('eyeW', { diameter: .04, segments: 8 }, scene), root, sx * .055, 1.83, .125, white);
-    part(MeshBuilder.CreateSphere('pupil', { diameter: .022, segments: 6 }, scene), root, sx * .06, 1.825, .14, dark);
-    // Telinga.
-    part(MeshBuilder.CreateSphere('ear', { diameter: .055, segments: 8 }, scene), root, sx * .13, 1.81, 0, skin);
-  }
-  // Alis.
-  for (const sx of [-1, 1]) {
-    const brow = MeshBuilder.CreateBox('brow', { width: .05, height: .008, depth: .012 }, scene);
-    part(brow, root, sx * .06, 1.855, .13, dark);
-  }
-  // Mulut.
-  part(MeshBuilder.CreateBox('mouth', { width: .06, height: .006, depth: .01 }, scene), root, 0, 1.76, .14, mouth);
-  // Topi caping: lebih lebar & runcing, seperti asli.
-  const hat = part(MeshBuilder.CreateCylinder('hat cone', { height: .22, diameterTop: .04, diameterBottom: .9, tessellation: 22 }, scene), root, 0, 2.02, 0, straw);
-  // Anyaman caping: garis-garis.
-  const hatRim = part(MeshBuilder.CreateTorus('hat brim', { diameter: .92, thickness: .025, tessellation: 22 }, scene), root, 0, 1.91, 0, straw);
-  part(MeshBuilder.CreateCylinder('hat band', { height: .04, diameter: .29, tessellation: 14 }, scene), root, 0, 1.89, 0, belt);
-  // Kaki kiri & kanan.
-  const leg = (x: number) => {
-    const thigh = new TransformNode('thigh', scene); thigh.parent = root; thigh.position.set(x, .96, 0);
-    part(capsule(scene, .52, .09), thigh, 0, -.23, 0, pants);
-    const knee = new TransformNode('knee', scene); knee.parent = thigh; knee.position.y = -.48;
-    part(capsule(scene, .48, .075), knee, 0, -.21, 0, pants);
-    // Boot karet: tinggi, mengkilap.
-    const bootMesh = part(MeshBuilder.CreateCylinder('boot', { height: .36, diameterTop: .18, diameterBottom: .16, tessellation: 12 }, scene), knee, 0, -.32, 0, boot);
-    const foot = part(MeshBuilder.CreateBox('foot', { width: .15, height: .1, depth: .32 }, scene), knee, 0, -.46, .07, boot);
-    // Sol boot.
-    const sole = MeshBuilder.CreateBox('sole', { width: .16, height: .03, depth: .34 }, scene);
-    part(sole, knee, 0, -.51, .07, makeMat(scene, 'sole', '#0a0a06'));
-    return { thigh, knee };
-  };
-  // Lengan.
-  const arm = (x: number) => {
-    const shoulder = new TransformNode('shoulder', scene); shoulder.parent = root; shoulder.position.set(x, 1.52, 0);
-    part(MeshBuilder.CreateSphere('shoulder', { diameter: .18, segments: 10 }, scene), shoulder, 0, 0, 0, shirt);
-    part(capsule(scene, .36, .065), shoulder, 0, -.16, 0, shirt);
-    const elbow = new TransformNode('elbow', scene); elbow.parent = shoulder; elbow.position.y = -.32;
-    part(capsule(scene, .34, .055), elbow, 0, -.15, 0, shirt);
-    const hand = new TransformNode('hand', scene); hand.parent = elbow; hand.position.y = -.33;
-    // Sarung tangan: lebih jelas.
-    part(MeshBuilder.CreateSphere('glove', { diameter: .13, segments: 10 }, scene), hand, 0, 0, 0, glove);
-    // Jempol (kecil).
-    part(MeshBuilder.CreateCylinder('thumb', { height: .06, diameter: .025, tessellation: 6 }, scene), hand, .06, .03, .02, glove);
-    return { shoulder, elbow, hand };
-  };
-  const lL = leg(-.11), lR = leg(.11), aL = arm(-.28), aR = arm(.28);
-  const dodos = makeDodos(scene, aR.hand, tm), egrek = makeEgrek(scene, aR.hand, tm), cu = makeCucuk(scene, aR.hand, tm, bunchSrc);
-  return { root, thighL: lL.thigh, kneeL: lL.knee, thighR: lR.thigh, kneeR: lR.knee, armL: aL.shoulder, elbowL: aL.elbow, armR: aR.shoulder, elbowR: aR.elbow, dodos, egrek, cucuk: cu.n, carry: cu.carry };
+  const dodos = makeDodos(scene, hand, tm), egrek = makeEgrek(scene, hand, tm), cu = makeCucuk(scene, hand, tm, bunchSrc);
+  return { root, thighL, kneeL, thighR, kneeR, armL, elbowL, armR, elbowR, dodos, egrek, cucuk: cu.n, carry: cu.carry };
 };
 
 // Lengan & senjata sudut pandang orang pertama (kamera di muka), tangan kiri ikut memegang galah.
@@ -1402,7 +1169,7 @@ export default function App() {
         if (remain > .05) {
           const sp = Math.max(2.5, Math.min(13, remain * 2.2)), step = Math.min(remain, sp * dt);
           setBike(PARK.x, bp.z + step, 0);
-          bike.wheelF.rotation.x += step / .4; bike.wheelBL.rotation.x += step / .42; bike.wheelBR.rotation.x += step / .42;
+          bike.wheelF.rotation.x += step / .4;
         } else {
           g.arriveT += dt;
           if (g.arriveT > .8) {
@@ -1441,7 +1208,7 @@ export default function App() {
         }
         bp.x = Math.max(BX0, Math.min(BX1, bp.x)); bp.z = Math.max(BZ0, Math.min(BZ1, bp.z));
         poseBike();
-        bike.wheelF.rotation.x += step / .4; bike.wheelBL.rotation.x += step / .42; bike.wheelBR.rotation.x += step / .42;
+        bike.wheelF.rotation.x += step / .4;
         bike.steer.rotation.y = g.steer * .4;
         L.yaw += angDiff(g.bikeYaw - L.yaw) * Math.min(1, dt * 2.2);
         g.pos.set(bp.x, 0, bp.z);
