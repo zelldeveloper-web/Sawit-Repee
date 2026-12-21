@@ -555,43 +555,122 @@ const flatMesh = (scene: Scene, quads: number[][][]) => {
 };
 
 // Motor roda tiga dengan bak kerangka besi (keranjang) seperti di foto.
-// Motor MX King: billboard fotorealistik pakai PNG.
+// Motor MX King 3D: rangka, mesin, roda, tangki, jok, bak kargo — geometri nyata.
 const buildBike = (scene: Scene, bunchSrc: Mesh) => {
   const root = new TransformNode('bike', scene);
-  // Billboard plane dengan tekstur MX King.
-  const bikePlane = MeshBuilder.CreatePlane('bike sprite', { width: 3.2, height: 2.2 }, scene);
-  bikePlane.parent = root;
-  bikePlane.position.y = 1.1;
-  bikePlane.billboardMode = Mesh.BILLBOARDMODE_Y;
-  const bikeTex = new Texture("textures/mx-king.png", scene);
-  bikeTex.hasAlpha = true;
-  const bikeMat = new StandardMaterial('bike sprite mat', scene);
-  bikeMat.diffuseTexture = bikeTex;
-  bikeMat.useAlphaFromDiffuseTexture = true;
-  bikeMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  bikeMat.backFaceCulling = false;
-  bikeMat.specularColor = Color3.Black();
-  bikePlane.material = bikeMat;
-  bikePlane.isPickable = false;
+  const black = makeMat(scene, 'bk black', '#1a1a1a', true), metal = makeMat(scene, 'bk metal', '#3e4246', true),
+    steel = makeMat(scene, 'bk steel', '#b0b8be', true), red = makeMat(scene, 'bk red', '#d43828', true),
+    rubber = makeMat(scene, 'bk rubber', '#121212'), brown = makeMat(scene, 'bk brown', '#3d2a16'),
+    gold = makeMat(scene, 'bk gold', '#c8a030', true), orange = makeMat(scene, 'bk orange', '#e07020');
+  const lampMat = makeMat(scene, 'lamp on', '#fff8d0'); lampMat.emissiveColor = new Color3(.9, .82, .5);
 
-  // Simulasi roda depan (untuk rotasi).
-  const steer = new TransformNode('steer', scene);
-  steer.parent = root; steer.position.set(0, .35, 1.25);
-  const wheelF = new TransformNode('wheelF', scene);
-  wheelF.parent = steer; wheelF.position.set(0, .08, .25);
+  // Rangka utama underbone.
+  part(MeshBuilder.CreateBox('frame main', { width: .4, height: .2, depth: 2.3 }, scene), root, 0, .56, .06, black);
+  // Swing arm belakang.
+  const sa = part(capsule(scene, .85, .04), root, 0, .38, -.85, steel); sa.rotation.x = .15;
 
-  // Muatan tandan di bak.
+  // Mesin 150cc: blok + silinder + kepala.
+  part(MeshBuilder.CreateBox('block', { width: .56, height: .48, depth: .56 }, scene), root, 0, .46, .12, metal);
+  part(MeshBuilder.CreateCylinder('cyl', { height: .36, diameter: .3, tessellation: 14 }, scene), root, 0, .82, .17, metal);
+  part(MeshBuilder.CreateBox('head', { width: .44, height: .16, depth: .4 }, scene), root, 0, 1.02, .17, metal);
+  // Knalpot racing.
+  part(MeshBuilder.CreateCylinder('pipe', { height: 1.5, diameter: .07, tessellation: 10 }, scene), root, .28, .48, -.35, steel);
+  part(MeshBuilder.CreateCylinder('muffler', { height: .7, diameter: .14, tessellation: 12 }, scene), root, .28, .42, -1.05, gold);
+
+  // Tangki & cover body (fairing).
+  part(MeshBuilder.CreateBox('tank', { width: .4, height: .26, depth: .6 }, scene), root, 0, 1.05, .5, black);
+  const fairingL = part(MeshBuilder.CreateBox('fairing', { width: .05, height: .4, depth: .8 }, scene), root, -.22, .85, .35, red);
+  const fairingR = part(MeshBuilder.CreateBox('fairing', { width: .05, height: .4, depth: .8 }, scene), root, .22, .85, .35, red);
+  // Stripe racing.
+  part(MeshBuilder.CreateBox('stripe', { width: .06, height: .06, depth: .7 }, scene), root, -.245, .78, .3, orange);
+
+  // Jok.
+  part(MeshBuilder.CreateBox('seat', { width: .42, height: .15, depth: .7 }, scene), root, 0, .94, -.12, brown);
+  // Sayap belakang.
+  part(MeshBuilder.CreateBox('tail', { width: .38, height: .1, depth: .4 }, scene), root, 0, 1.08, -.65, black);
+
+  // Roda 17" dengan velg racing.
+  const wheel = (parent: TransformNode, x: number, y: number, z: number, R: number, w: number) => {
+    const pv = new TransformNode('wheel', scene); pv.parent = parent; pv.position.set(x, y, z);
+    const tire = MeshBuilder.CreateTorus('tire', { diameter: R * 2, thickness: w * .5, tessellation: 24 }, scene);
+    tire.rotation.x = Math.PI / 2; tire.parent = pv; tire.material = rubber;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const spoke = MeshBuilder.CreateBox('spoke', { width: .025, height: .025, depth: R * .7 }, scene);
+      spoke.position.set(0, Math.cos(a) * R * .4, Math.sin(a) * R * .4);
+      spoke.rotation.x = -Math.PI / 2; spoke.rotation.z = a; spoke.parent = pv; spoke.material = steel;
+    }
+    const hub = MeshBuilder.CreateCylinder('hub', { height: w + .02, diameter: R * .35, tessellation: 14 }, scene);
+    hub.rotation.z = Math.PI / 2; hub.parent = pv; hub.material = steel;
+    const disc = MeshBuilder.CreateTorus('disc', { diameter: R * .65, thickness: .01, tessellation: 18 }, scene);
+    disc.rotation.x = Math.PI / 2; disc.parent = pv; disc.material = steel;
+    return pv;
+  };
+  const wheelR = wheel(root, 0, .42, -1.15, .44, .24);
+  const wheelRL = wheel(root, -.9, .46, -1.15, .44, .28);
+  const wheelRR = wheel(root, .9, .46, -1.15, .44, .28);
+
+  // Roda depan + suspensi upside-down.
+  const steer = new TransformNode('steer', scene); steer.parent = root; steer.position.set(0, 0, 1.08);
+  const wheelF = wheel(steer, 0, .44, .28, .42, .24);
+  for (const sx of [-1, 1]) {
+    const fork = MeshBuilder.CreateCylinder('fork', { height: .95, diameter: .06, tessellation: 12 }, scene);
+    fork.parent = steer; fork.position.set(sx * .14, .62, .16); fork.rotation.x = .25; fork.material = gold;
+  }
+  const fender = MeshBuilder.CreateBox('fender', { width: .34, height: .06, depth: .7 }, scene);
+  fender.parent = steer; fender.position.set(0, .84, .32); fender.material = black;
+
+  // Stang + grip.
+  const handlebar = MeshBuilder.CreateCylinder('bar', { height: 1.0, diameter: .04, tessellation: 12 }, scene);
+  handlebar.parent = steer; handlebar.position.set(0, 1.22, -.08); handlebar.rotation.z = Math.PI / 2; handlebar.material = steel;
+  for (const sx of [-1, 1]) {
+    const grip = MeshBuilder.CreateCylinder('grip', { height: .14, diameter: .05, tessellation: 10 }, scene);
+    grip.parent = steer; grip.position.set(sx * .44, 1.22, -.08); grip.material = brown;
+  }
+
+  // Lampu depan LED.
+  const lampHouse = MeshBuilder.CreateBox('lh', { width: .36, height: .34, depth: .16 }, scene);
+  lampHouse.parent = steer; lampHouse.position.set(0, 1.06, .2); lampHouse.material = black;
+  const lamp = MeshBuilder.CreateSphere('lamp', { diameter: .3, segments: 14 }, scene);
+  lamp.parent = steer; lamp.position.set(0, 1.06, .3); lamp.scaling.z = .5; lamp.material = lampMat;
+  for (const sx of [-1, 1]) {
+    const stem = MeshBuilder.CreateCylinder('m stem', { height: .22, diameter: .022, tessellation: 8 }, scene);
+    stem.parent = steer; stem.position.set(sx * .24, 1.28, -.08); stem.material = steel;
+    const mirror = MeshBuilder.CreateBox('mirror', { width: .09, height: .07, depth: .01 }, scene);
+    mirror.parent = steer; mirror.position.set(sx * .32, 1.33, -.1); mirror.material = steel;
+  }
+
+  // Bak kargo di belakang jok.
+  const cageBars: Mesh[] = [], CX = .7, CZ0 = -.4, CZ1 = -1.95, CY = .78, CH = .7;
+  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const b = MeshBuilder.CreateBox('cb', { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); cageBars.push(b);
+  };
+  const czc = (CZ0 + CZ1) / 2, clen = CZ0 - CZ1;
+  bar(2 * CX, .06, clen, 0, CY, czc);
+  for (const sx of [-1, 1]) for (const zz of [CZ0, CZ1]) bar(.06, CH, .06, sx * CX, CY + CH / 2, zz);
+  for (const yy of [.16, .42, CH]) {
+    for (const sx of [-1, 1]) bar(.04, .04, clen, sx * CX, CY + yy, czc);
+    bar(2 * CX, .04, .04, 0, CY + yy, CZ1); bar(2 * CX, .04, .04, 0, CY + yy, CZ0);
+  }
+  for (let i = 1; i < 9; i++) { const z = lerp(CZ0, CZ1, i / 9); for (const sx of [-1, 1]) bar(.03, CH, .03, sx * CX, CY + CH / 2, z); }
+  for (let i = 1; i < 7; i++) { const x = lerp(-CX, CX, i / 7); bar(.03, CH, .03, x, CY + CH / 2, CZ1); bar(.03, CH, .03, x, CY + CH / 2, CZ0); }
+  for (const sx of [-1, 1]) {
+    const dg = MeshBuilder.CreateBox('diag', { width: .03, height: .03, depth: Math.hypot(clen, CH) * .95 }, scene);
+    dg.position.set(sx * CX, CY + CH / 2, czc); dg.rotation.x = Math.atan2(CH, clen); cageBars.push(dg);
+  }
+  const cage = Mesh.MergeMeshes(cageBars, true, true)!; cage.parent = root; cage.material = makeMat(scene, 'cage', '#1c1e22', true); cage.isPickable = false;
+
+  // Muatan.
   const load: InstancedMesh[] = [];
   for (let i = 0; i < 40; i++) {
     const col = i % 4, row = Math.floor(i / 4) % 5, layer = Math.floor(i / 20);
     const m = bunchSrc.createInstance('load');
     m.parent = root; m.isPickable = false;
-    m.position.set(-.5 + col * .33 + (layer ? .1 : 0), 1.05 + layer * .38, -.55 - row * .32);
-    m.rotation.set(0, i * 1.7, (i % 3 - 1) * .65);
-    m.scaling.setAll(.78); m.setEnabled(false);
+    m.position.set(-.5 + col * .33 + (layer ? .1 : 0), CY + .44 + layer * .38, -.55 - row * .32);
+    m.rotation.set(0, i * 1.7, (i % 3 - 1) * .65); m.scaling.setAll(.78); m.setEnabled(false);
     load.push(m);
   }
-  return { root, steer, wheelF, load };
+  return { root, steer, wheelF, wheelBL: wheelRL, wheelBR: wheelRR, load };
 };
 
 const toolMats = (scene: Scene) => ({
@@ -687,36 +766,70 @@ const makeCucuk = (scene: Scene, parent: TransformNode, m: ToolMats, bunchSrc: M
   n.setEnabled(false); return { n, carry };
 };
 
-// Karakter petani: billboard fotorealistik pakai PNG.
+// Karakter petani sawit: 3D body detail dengan proporsi realistis.
 const buildPlayer = (scene: Scene, bunchSrc: Mesh) => {
   const root = new TransformNode('player', scene);
-  // Billboard plane dengan tekstur petani sawit.
-  const playerPlane = MeshBuilder.CreatePlane('player sprite', { width: 1.6, height: 2.4 }, scene);
-  playerPlane.parent = root;
-  playerPlane.position.y = 1.2;
-  playerPlane.billboardMode = Mesh.BILLBOARDMODE_Y;
-  const playerTex = new Texture("textures/farmer.png", scene);
-  playerTex.hasAlpha = true;
-  const playerMat = new StandardMaterial('player sprite mat', scene);
-  playerMat.diffuseTexture = playerTex;
-  playerMat.useAlphaFromDiffuseTexture = true;
-  playerMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  playerMat.backFaceCulling = false;
-  playerMat.specularColor = Color3.Black();
-  playerPlane.material = playerMat;
-  playerPlane.isPickable = false;
-
-  // Dummy transforms untuk kompatibilitas game loop.
-  const dummy = () => new TransformNode('dummy', scene);
-  const thighL = dummy(), thighR = dummy(), kneeL = dummy(), kneeR = dummy();
-  const armL = dummy(), armR = dummy(), elbowL = dummy(), elbowR = dummy();
-  const hand = dummy(); hand.position.set(0, 0, 0);
-  thighL.parent = root; thighR.parent = root; kneeL.parent = root; kneeR.parent = root;
-  armL.parent = root; armR.parent = root; elbowL.parent = root; elbowR.parent = root;
-
+  const skin = makeMat(scene, 'skin', '#c99a6b'), pants = makeMat(scene, 'pants', '#3b3832'),
+    shirt = makeMat(scene, 'shirt', '#4a6044'), boot = makeMat(scene, 'boot', '#1a2416'),
+    glove = makeMat(scene, 'glove', '#e8b850'), straw = makeMat(scene, 'straw', '#e8cc78'),
+    dark = makeMat(scene, 'dark', '#0a0806'), belt = makeMat(scene, 'belt', '#2a1c10');
   const tm = toolMats(scene);
-  const dodos = makeDodos(scene, hand, tm), egrek = makeEgrek(scene, hand, tm), cu = makeCucuk(scene, hand, tm, bunchSrc);
-  return { root, thighL, kneeL, thighR, kneeR, armL, elbowL, armR, elbowR, dodos, egrek, cucuk: cu.n, carry: cu.carry };
+
+  // Badan: capsule proporsional.
+  const torso = part(capsule(scene, .8, .24), root, 0, 1.32, 0, shirt);
+  torso.scaling.set(1, 1, .68);
+  // Ikat pinggang.
+  part(MeshBuilder.CreateCylinder('belt', { height: .09, diameter: .46, tessellation: 16 }, scene), root, 0, 1.0, 0, belt).scaling.z = .72;
+  // Leher.
+  part(MeshBuilder.CreateCylinder('neck', { height: .14, diameter: .13, tessellation: 12 }, scene), root, 0, 1.68, 0, skin);
+
+  // Kepala detail.
+  const head = part(MeshBuilder.CreateSphere('head', { diameter: .3, segments: 16 }, scene), root, 0, 1.84, 0, skin);
+  head.scaling.set(.92, 1.1, 1);
+  // Hidung.
+  part(MeshBuilder.CreateCylinder('nose', { height: .06, diameterTop: .02, diameterBottom: .05, tessellation: 8 }, scene), root, 0, 1.82, .145, skin);
+  // Mata: putih + pupil + alis.
+  for (const sx of [-1, 1]) {
+    part(MeshBuilder.CreateSphere('eyeW', { diameter: .045, segments: 10 }, scene), root, sx * .06, 1.88, .13, makeMat(scene, 'white', '#fafaf5'));
+    part(MeshBuilder.CreateSphere('pupil', { diameter: .024, segments: 8 }, scene), root, sx * .065, 1.875, .145, dark);
+    part(MeshBuilder.CreateBox('brow', { width: .06, height: .008, depth: .012 }, scene), root, sx * .06, 1.9, .135, dark);
+    // Telinga.
+    part(MeshBuilder.CreateSphere('ear', { diameter: .06, segments: 10 }, scene), root, sx * .14, 1.85, 0, skin);
+  }
+  // Mulut.
+  part(MeshBuilder.CreateBox('mouth', { width: .07, height: .005, depth: .01 }, scene), root, 0, 1.8, .145, makeMat(scene, 'lips', '#8b5a4a'));
+  // Topi caping: lebar, runcing.
+  part(MeshBuilder.CreateCylinder('hat', { height: .24, diameterTop: .03, diameterBottom: .95, tessellation: 24 }, scene), root, 0, 2.08, 0, straw);
+  part(MeshBuilder.CreateTorus('hat rim', { diameter: .96, thickness: .028, tessellation: 24 }, scene), root, 0, 1.96, 0, straw);
+  part(MeshBuilder.CreateCylinder('hat band', { height: .04, diameter: .3, tessellation: 16 }, scene), root, 0, 1.94, 0, belt);
+
+  // Kaki.
+  const leg = (x: number) => {
+    const thigh = new TransformNode('thigh', scene); thigh.parent = root; thigh.position.set(x, .98, 0);
+    part(capsule(scene, .54, .095), thigh, 0, -.24, 0, pants);
+    const knee = new TransformNode('knee', scene); knee.parent = thigh; knee.position.y = -.5;
+    part(capsule(scene, .5, .08), knee, 0, -.22, 0, pants);
+    // Boot karet panjang.
+    part(MeshBuilder.CreateCylinder('boot', { height: .38, diameterTop: .19, diameterBottom: .17, tessellation: 14 }, scene), knee, 0, -.34, 0, boot);
+    part(MeshBuilder.CreateBox('foot', { width: .16, height: .1, depth: .34 }, scene), knee, 0, -.48, .08, boot);
+    part(MeshBuilder.CreateBox('sole', { width: .17, height: .03, depth: .36 }, scene), knee, 0, -.52, .08, makeMat(scene, 'sole', '#080804'));
+    return { thigh, knee };
+  };
+  // Lengan.
+  const arm = (x: number) => {
+    const shoulder = new TransformNode('shoulder', scene); shoulder.parent = root; shoulder.position.set(x, 1.56, 0);
+    part(MeshBuilder.CreateSphere('shldr', { diameter: .19, segments: 12 }, scene), shoulder, 0, 0, 0, shirt);
+    part(capsule(scene, .38, .07), shoulder, 0, -.17, 0, shirt);
+    const elbow = new TransformNode('elbow', scene); elbow.parent = shoulder; elbow.position.y = -.34;
+    part(capsule(scene, .36, .06), elbow, 0, -.16, 0, shirt);
+    const hand = new TransformNode('hand', scene); hand.parent = elbow; hand.position.y = -.34;
+    part(MeshBuilder.CreateSphere('glove', { diameter: .14, segments: 12 }, scene), hand, 0, 0, 0, glove);
+    part(MeshBuilder.CreateCylinder('thumb', { height: .07, diameter: .028, tessellation: 8 }, scene), hand, .07, .03, .03, glove);
+    return { shoulder, elbow, hand };
+  };
+  const lL = leg(-.12), lR = leg(.12), aL = arm(-.3), aR = arm(.3);
+  const dodos = makeDodos(scene, aR.hand, tm), egrek = makeEgrek(scene, aR.hand, tm), cu = makeCucuk(scene, aR.hand, tm, bunchSrc);
+  return { root, thighL: lL.thigh, kneeL: lL.knee, thighR: lR.thigh, kneeR: lR.knee, armL: aL.shoulder, elbowL: aL.elbow, armR: aR.shoulder, elbowR: aR.elbow, dodos, egrek, cucuk: cu.n, carry: cu.carry };
 };
 
 // Lengan & senjata sudut pandang orang pertama (kamera di muka), tangan kiri ikut memegang galah.
