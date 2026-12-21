@@ -555,44 +555,50 @@ const flatMesh = (scene: Scene, quads: number[][][]) => {
 };
 
 // Motor roda tiga dengan bak kerangka besi (keranjang) seperti di foto.
-// Motor MX King 3D: rangka, mesin, roda, tangki, jok, bak kargo — geometri nyata.
+// Motor MX King 3D: pakai tekstur foto asli di body + geometri 3D untuk roda, stang, bak.
 const buildBike = (scene: Scene, bunchSrc: Mesh) => {
   const root = new TransformNode('bike', scene);
   const black = makeMat(scene, 'bk black', '#1a1a1a', true), metal = makeMat(scene, 'bk metal', '#3e4246', true),
     steel = makeMat(scene, 'bk steel', '#b0b8be', true), red = makeMat(scene, 'bk red', '#d43828', true),
     rubber = makeMat(scene, 'bk rubber', '#121212'), brown = makeMat(scene, 'bk brown', '#3d2a16'),
-    gold = makeMat(scene, 'bk gold', '#c8a030', true), orange = makeMat(scene, 'bk orange', '#e07020');
+    gold = makeMat(scene, 'bk gold', '#c8a030', true);
   const lampMat = makeMat(scene, 'lamp on', '#fff8d0'); lampMat.emissiveColor = new Color3(.9, .82, .5);
 
-  // Rangka utama underbone.
-  part(MeshBuilder.CreateBox('frame main', { width: .4, height: .2, depth: 2.3 }, scene), root, 0, .56, .06, black);
-  // Swing arm belakang.
-  const sa = part(capsule(scene, .85, .04), root, 0, .38, -.85, steel); sa.rotation.x = .15;
+  // Panel body dengan tekstur foto MX King asli — kiri & kanan.
+  const bodyTex = new Texture("textures/mxking-real.png", scene);
+  bodyTex.anisotropicFilteringLevel = 8;
+  const bodyMat = new StandardMaterial('body mat', scene);
+  bodyMat.diffuseTexture = bodyTex;
+  bodyMat.specularColor = new Color3(.25, .2, .15); bodyMat.specularPower = 32;
 
-  // Mesin 150cc: blok + silinder + kepala.
-  part(MeshBuilder.CreateBox('block', { width: .56, height: .48, depth: .56 }, scene), root, 0, .46, .12, metal);
-  part(MeshBuilder.CreateCylinder('cyl', { height: .36, diameter: .3, tessellation: 14 }, scene), root, 0, .82, .17, metal);
-  part(MeshBuilder.CreateBox('head', { width: .44, height: .16, depth: .4 }, scene), root, 0, 1.02, .17, metal);
-  // Knalpot racing.
-  part(MeshBuilder.CreateCylinder('pipe', { height: 1.5, diameter: .07, tessellation: 10 }, scene), root, .28, .48, -.35, steel);
-  part(MeshBuilder.CreateCylinder('muffler', { height: .7, diameter: .14, tessellation: 12 }, scene), root, .28, .42, -1.05, gold);
+  // Panel samping kiri & kanan — foto asli MX King.
+  for (const sx of [-1, 1]) {
+    const side = MeshBuilder.CreatePlane('side' + sx, { width: 2.6, height: 1.7 }, scene);
+    side.parent = root;
+    side.position.set(sx * .32, 1.05, .05);
+    side.rotation.y = sx > 0 ? 0 : Math.PI; // hadap luar
+    side.material = bodyMat.clone('side mat' + sx);
+    side.isPickable = false;
+  }
 
-  // Tangki & cover body (fairing).
-  part(MeshBuilder.CreateBox('tank', { width: .4, height: .26, depth: .6 }, scene), root, 0, 1.05, .5, black);
-  const fairingL = part(MeshBuilder.CreateBox('fairing', { width: .05, height: .4, depth: .8 }, scene), root, -.22, .85, .35, red);
-  const fairingR = part(MeshBuilder.CreateBox('fairing', { width: .05, height: .4, depth: .8 }, scene), root, .22, .85, .35, red);
-  // Stripe racing.
-  part(MeshBuilder.CreateBox('stripe', { width: .06, height: .06, depth: .7 }, scene), root, -.245, .78, .3, orange);
+  // Rangka dasar.
+  part(MeshBuilder.CreateBox('frame', { width: .5, height: .2, depth: 2.4 }, scene), root, 0, .48, .06, black);
+
+  // Mesin blok.
+  part(MeshBuilder.CreateBox('block', { width: .58, height: .46, depth: .56 }, scene), root, 0, .44, .12, metal);
+  part(MeshBuilder.CreateCylinder('cyl', { height: .34, diameter: .3, tessellation: 14 }, scene), root, 0, .8, .17, metal);
+
+  // Knalpot racing + muffler emas.
+  part(MeshBuilder.CreateCylinder('pipe', { height: 1.5, diameter: .07, tessellation: 10 }, scene), root, .3, .46, -.35, steel);
+  part(MeshBuilder.CreateCylinder('muffler', { height: .7, diameter: .14, tessellation: 12 }, scene), root, .3, .4, -1.08, gold);
 
   // Jok.
-  part(MeshBuilder.CreateBox('seat', { width: .42, height: .15, depth: .7 }, scene), root, 0, .94, -.12, brown);
-  // Sayap belakang.
-  part(MeshBuilder.CreateBox('tail', { width: .38, height: .1, depth: .4 }, scene), root, 0, 1.08, -.65, black);
+  part(MeshBuilder.CreateBox('seat', { width: .44, height: .15, depth: .72 }, scene), root, 0, .92, -.14, brown);
 
-  // Roda 17" dengan velg racing.
+  // Roda: torus ban + velg palang.
   const wheel = (parent: TransformNode, x: number, y: number, z: number, R: number, w: number) => {
     const pv = new TransformNode('wheel', scene); pv.parent = parent; pv.position.set(x, y, z);
-    const tire = MeshBuilder.CreateTorus('tire', { diameter: R * 2, thickness: w * .5, tessellation: 24 }, scene);
+    const tire = MeshBuilder.CreateTorus('tire', { diameter: R * 2, thickness: w * .5, tessellation: 26 }, scene);
     tire.rotation.x = Math.PI / 2; tire.parent = pv; tire.material = rubber;
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
@@ -602,25 +608,24 @@ const buildBike = (scene: Scene, bunchSrc: Mesh) => {
     }
     const hub = MeshBuilder.CreateCylinder('hub', { height: w + .02, diameter: R * .35, tessellation: 14 }, scene);
     hub.rotation.z = Math.PI / 2; hub.parent = pv; hub.material = steel;
-    const disc = MeshBuilder.CreateTorus('disc', { diameter: R * .65, thickness: .01, tessellation: 18 }, scene);
-    disc.rotation.x = Math.PI / 2; disc.parent = pv; disc.material = steel;
     return pv;
   };
-  const wheelR = wheel(root, 0, .42, -1.15, .44, .24);
-  const wheelRL = wheel(root, -.9, .46, -1.15, .44, .28);
-  const wheelRR = wheel(root, .9, .46, -1.15, .44, .28);
+  const wheelRL = wheel(root, -.92, .44, -1.18, .44, .28);
+  const wheelRR = wheel(root, .92, .44, -1.18, .44, .28);
 
-  // Roda depan + suspensi upside-down.
-  const steer = new TransformNode('steer', scene); steer.parent = root; steer.position.set(0, 0, 1.08);
+  // Roda depan + suspensi upside-down emas.
+  const steer = new TransformNode('steer', scene); steer.parent = root; steer.position.set(0, 0, 1.12);
   const wheelF = wheel(steer, 0, .44, .28, .42, .24);
   for (const sx of [-1, 1]) {
     const fork = MeshBuilder.CreateCylinder('fork', { height: .95, diameter: .06, tessellation: 12 }, scene);
     fork.parent = steer; fork.position.set(sx * .14, .62, .16); fork.rotation.x = .25; fork.material = gold;
   }
+
+  // Spakbor depan.
   const fender = MeshBuilder.CreateBox('fender', { width: .34, height: .06, depth: .7 }, scene);
   fender.parent = steer; fender.position.set(0, .84, .32); fender.material = black;
 
-  // Stang + grip.
+  // Stang + grip cokelat.
   const handlebar = MeshBuilder.CreateCylinder('bar', { height: 1.0, diameter: .04, tessellation: 12 }, scene);
   handlebar.parent = steer; handlebar.position.set(0, 1.22, -.08); handlebar.rotation.z = Math.PI / 2; handlebar.material = steel;
   for (const sx of [-1, 1]) {
@@ -628,9 +633,9 @@ const buildBike = (scene: Scene, bunchSrc: Mesh) => {
     grip.parent = steer; grip.position.set(sx * .44, 1.22, -.08); grip.material = brown;
   }
 
-  // Lampu depan LED.
-  const lampHouse = MeshBuilder.CreateBox('lh', { width: .36, height: .34, depth: .16 }, scene);
-  lampHouse.parent = steer; lampHouse.position.set(0, 1.06, .2); lampHouse.material = black;
+  // Lampu depan + spion.
+  const lh = MeshBuilder.CreateBox('lh', { width: .36, height: .34, depth: .16 }, scene);
+  lh.parent = steer; lh.position.set(0, 1.06, .2); lh.material = black;
   const lamp = MeshBuilder.CreateSphere('lamp', { diameter: .3, segments: 14 }, scene);
   lamp.parent = steer; lamp.position.set(0, 1.06, .3); lamp.scaling.z = .5; lamp.material = lampMat;
   for (const sx of [-1, 1]) {
@@ -640,27 +645,24 @@ const buildBike = (scene: Scene, bunchSrc: Mesh) => {
     mirror.parent = steer; mirror.position.set(sx * .32, 1.33, -.1); mirror.material = steel;
   }
 
-  // Bak kargo di belakang jok.
-  const cageBars: Mesh[] = [], CX = .7, CZ0 = -.4, CZ1 = -1.95, CY = .78, CH = .7;
-  const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-    const b = MeshBuilder.CreateBox('cb', { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); cageBars.push(b);
+  // Bak kargo.
+  const cageBars: Mesh[] = [], CX = .68, CZ0 = -.35, CZ1 = -1.92, CY = .78, CH = .68;
+  const b = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const bx = MeshBuilder.CreateBox('cb', { width: w, height: h, depth: d }, scene); bx.position.set(x, y, z); cageBars.push(bx);
   };
-  const czc = (CZ0 + CZ1) / 2, clen = CZ0 - CZ1;
-  bar(2 * CX, .06, clen, 0, CY, czc);
-  for (const sx of [-1, 1]) for (const zz of [CZ0, CZ1]) bar(.06, CH, .06, sx * CX, CY + CH / 2, zz);
+  const czc = (CZ0 + CZ1) / 2, cl = CZ0 - CZ1;
+  b(2 * CX, .06, cl, 0, CY, czc);
+  for (const sx of [-1, 1]) for (const zz of [CZ0, CZ1]) b(.06, CH, .06, sx * CX, CY + CH / 2, zz);
   for (const yy of [.16, .42, CH]) {
-    for (const sx of [-1, 1]) bar(.04, .04, clen, sx * CX, CY + yy, czc);
-    bar(2 * CX, .04, .04, 0, CY + yy, CZ1); bar(2 * CX, .04, .04, 0, CY + yy, CZ0);
+    for (const sx of [-1, 1]) b(.04, .04, cl, sx * CX, CY + yy, czc);
+    b(2 * CX, .04, .04, 0, CY + yy, CZ1); b(2 * CX, .04, .04, 0, CY + yy, CZ0);
   }
-  for (let i = 1; i < 9; i++) { const z = lerp(CZ0, CZ1, i / 9); for (const sx of [-1, 1]) bar(.03, CH, .03, sx * CX, CY + CH / 2, z); }
-  for (let i = 1; i < 7; i++) { const x = lerp(-CX, CX, i / 7); bar(.03, CH, .03, x, CY + CH / 2, CZ1); bar(.03, CH, .03, x, CY + CH / 2, CZ0); }
-  for (const sx of [-1, 1]) {
-    const dg = MeshBuilder.CreateBox('diag', { width: .03, height: .03, depth: Math.hypot(clen, CH) * .95 }, scene);
-    dg.position.set(sx * CX, CY + CH / 2, czc); dg.rotation.x = Math.atan2(CH, clen); cageBars.push(dg);
-  }
+  for (let i = 1; i < 9; i++) { const z = lerp(CZ0, CZ1, i / 9); for (const sx of [-1, 1]) b(.03, CH, .03, sx * CX, CY + CH / 2, z); }
+  for (let i = 1; i < 7; i++) { const x = lerp(-CX, CX, i / 7); b(.03, CH, .03, x, CY + CH / 2, CZ1); b(.03, CH, .03, x, CY + CH / 2, CZ0); }
+  for (const sx of [-1, 1]) { const dg = MeshBuilder.CreateBox('diag', { width: .03, height: .03, depth: Math.hypot(cl, CH) * .95 }, scene); dg.position.set(sx * CX, CY + CH / 2, czc); dg.rotation.x = Math.atan2(CH, cl); cageBars.push(dg); }
   const cage = Mesh.MergeMeshes(cageBars, true, true)!; cage.parent = root; cage.material = makeMat(scene, 'cage', '#1c1e22', true); cage.isPickable = false;
 
-  // Muatan.
+  // Muatan tandan.
   const load: InstancedMesh[] = [];
   for (let i = 0; i < 40; i++) {
     const col = i % 4, row = Math.floor(i / 4) % 5, layer = Math.floor(i / 20);
